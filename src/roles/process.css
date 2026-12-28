@@ -1,0 +1,303 @@
+/* Dedicated build viewer. Keep the shipyard's orbit and sea animation controls separate. */
+#autoProcess{accent-color:var(--glow)}
+#settings .expand+.expand{margin-top:13px}
+#process{
+ --flowEdge:clamp(18px,2.4vw,42px);--flowBlue:#8cd9e0;--flowBorder:#91bed425;
+ --flowAside:clamp(270px,23vw,371px);--flowBase:#0c1b27;
+ inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;
+ padding:0;margin:0;overflow:hidden;background:var(--flowBase);border:none;border-radius:0;
+ color:var(--text);font-variant-numeric:tabular-nums;overscroll-behavior:contain
+}
+#process[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#process::backdrop{background:#07151f}
+#process :is(h2,h3){color:var(--fg);margin:0}
+#process button{color:var(--pale)}
+#process button:hover:enabled{color:var(--glow)}
+#process :focus-visible{outline:2px solid var(--glow);outline-offset:1px}
+.flowHead,.flowCaption,.flowMeta,.flowSideTop,.flowControls,.flowRow,.flowActions,.flowTransport,.flowBrand,#flowShips,.flowMeta>div,#flowPrecision{display:flex;align-items:center}
+.flowHead,.flowCaption,.flowMeta,.flowControls,.flowSideTop,.flowRow{justify-content:space-between}
+.flowHead{padding:0 var(--flowEdge);height:clamp(61px,8.4vh,82px);border-bottom:1px solid var(--flowBorder);gap:12px}
+.flowBrand{gap:11px;flex:1}
+.flowBrand>svg{color:var(--glow);width:22px;height:22px}
+#process .flowBrand h2{font-size:17px;letter-spacing:.06em;white-space:nowrap;font-weight:550}
+#flowBadge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;font-size:12px;border-radius:15px;background:#77b7d41a;color:var(--flowBlue);white-space:nowrap}
+#flowBadge:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
+#process.live #flowBadge{color:var(--mint);background:#5fe5b619}
+#process.live #flowBadge:before{box-shadow:0 0 7px var(--mint)}
+.flowActions{gap:14px;flex:1;justify-content:flex-end}
+#process #flowUse{padding:7px 16px;border-color:#edc77862;color:var(--glow)}
+#flowClose{width:36px;height:36px;padding:0}
+#flowClose svg{width:21px;height:21px}
+#flowShips{gap:4px;justify-content:center}
+#flowShips button{gap:8px;height:37px;border-radius:7px;padding:6px 15px;font-size:14px}
+#flowShips button span{max-width:11em;overflow:hidden;text-overflow:ellipsis}
+#flowShips small,.flowMeta span,#flowLabels small{font:14px var(--mono);color:var(--dim)}
+#process #flowShips button[aria-pressed=true]{color:var(--fg);background:#253847;border-color:#6f94a239;opacity:1}
+#flowShips button[aria-pressed=true] small{color:var(--glow)}
+.flowBody{display:grid;min-height:0;grid-template-columns:minmax(0,1fr) var(--flowAside)}
+.flowDrawing{
+ position:relative;isolation:isolate;min-height:0;overflow:hidden;
+ background:radial-gradient(ellipse at 51% 45%,#254759 0,#162f3f 48%,#0d202f 88%)
+}
+.flowDrawing:before{
+ content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:linear-gradient(#9ed9e70d 1px,transparent 1px),linear-gradient(90deg,#9ed9e70d 1px,transparent 1px),linear-gradient(#9ed9e708 1px,transparent 1px),linear-gradient(90deg,#9ed9e708 1px,transparent 1px);
+ background-size:150px 150px,150px 150px,30px 30px,30px 30px;background-position:center;mask-image:radial-gradient(ellipse,#000, #0008)
+}
+#constructionScene{position:absolute;inset:clamp(32px,5vh,56px) 0 clamp(28px,4.5vh,52px)}
+#constructionScene canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#constructionScene canvas:last-child{z-index:1}
+#flowNode{position:absolute;z-index:3;pointer-events:none;background:#071620f5;color:var(--fg);border:1px solid #80ccd080;box-shadow:0 4px 16px #04152272;padding:7px 11px;border-radius:6px;font-size:13px;white-space:nowrap}
+.flowMeta,.flowCaption{position:absolute;left:var(--flowEdge);right:var(--flowEdge);z-index:2;pointer-events:none;text-shadow:0 1px 6px #001628}
+.flowMeta{top:clamp(16px,3vh,34px)}
+.flowMeta>div{gap:13px}
+.flowMeta span{font-size:21px;color:var(--glow);padding-right:14px;border-right:1px solid #adc4d35e}
+#process #flowSceneTitle{font-size:clamp(18px,1.56vw,26px);font-weight:500;letter-spacing:.08em}
+.flowMeta small{color:var(--flowBlue);font-size:13px;letter-spacing:.03em}
+#flowDraft:not([hidden]){display:flex;pointer-events:auto;align-items:center;padding:2px;border:1px solid #82cbdf3b;border-radius:9px;background:#0a1d2bde;gap:2px;margin-left:6px}
+#process #flowDraft button{font-size:12px;letter-spacing:.02em;padding:6px 11px;border-radius:6px;line-height:1.35}
+#process #flowDraft button[aria-pressed=true]{background:#264657;color:#b0f0f2;border-color:#53859872}
+@media(max-width:680px){
+ .flowMeta:has(#flowDraft:not([hidden])) #flowSource{display:none}
+ .flowMeta:has(#flowDraft:not([hidden]))>div{width:100%}
+ #flowDraft:not([hidden]){margin-left:auto}
+ #process #flowDraft button{padding:4px 7px;font-size:11px}
+}
+@media(max-height:520px){
+ #process #flowDraft button{padding:2px 5px;font-size:11px}
+}
+.flowCaption{bottom:clamp(15px,2.8vh,28px);font-size:13px;color:var(--pale);gap:8px}
+#flowDetail{color:var(--text)}
+#flowExtra{display:none;pointer-events:auto}
+#flowSide{min-width:0;min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--flowBorder);padding:clamp(23px,4.4vh,52px) clamp(20px,2.1vw,40px) clamp(18px,3.4vh,40px);background:#0f2130;overflow:auto;scrollbar-width:thin}
+.flowSideTop{font-size:13px;gap:8px;color:var(--pale)}
+#flowAmount{font:14px var(--mono);color:var(--flowBlue);white-space:nowrap}
+#process #flowValue{font-size:clamp(22px,2vw,32px);font-weight:500;margin:9px 0 17px;color:var(--fg);line-height:1.35}
+.flowGauge{height:3px;flex:none;border-radius:3px;background:#35526373;overflow:hidden}
+#flowFill{background:linear-gradient(90deg,#78b9bc,#9ce1e2);height:100%}
+#flowInfo,#flowText{margin-top:clamp(18px,3.4vh,34px)}
+#flowSide h4{font-size:13px;font-weight:400;color:var(--dim);letter-spacing:.04em;margin:0 0 11px}
+#flowSide p{font-size:13px;color:var(--pale);line-height:1.8;margin:0}
+#flowSide #flowNote{font-size:12px;line-height:1.82;padding-top:22px;margin-top:auto;color:var(--dim)}
+.flowRow{min-height:clamp(27px,3.9vh,41px);font-size:14px;gap:12px}
+.flowRow span{color:var(--pale)}
+.flowRow b{font-weight:450;text-align:right;overflow-wrap:anywhere}
+.flowDye{display:inline-block;width:12px;height:12px;border:1px solid #d5e3eb5c;border-radius:50%;margin-left:5px;vertical-align:middle}
+.flowRow.isHot b,.flowRow.isHot span{color:var(--glow)}
+.flowScore{display:grid;grid-template-columns:5.5em 1fr 3.7em;align-items:center;gap:9px;font-size:13px;min-height:clamp(25px,3.6vh,39px);color:var(--pale)}
+.flowScore b{height:5px;border-radius:5px;background:#253e4d;overflow:hidden}
+.flowScore b i{height:100%;background:#6eabb7}
+.flowScore small{font:14px var(--mono);text-align:right}
+.flowScore.isHot b i{background:var(--glow)}
+.flowScore.isHot{color:var(--glow)}
+#flowSide .flowPlot{width:100%;height:auto;display:block}
+#process #flowSide .trialRow{display:grid;width:100%;margin:0;padding:2px 4px;text-align:left;line-height:1.25;border-radius:4px;opacity:1;font-size:13px}
+#process #flowSide .trialRow span{position:relative;padding-left:11px}
+#process #flowSide .trialRow.onScreen span:before{content:'';width:5px;height:5px;position:absolute;top:calc(50% - 2.5px);left:0;border-radius:50%;background:currentColor}
+#process #flowSide .trialRow.isHot{color:var(--glow);background:#fac96b0f}
+#process #flowSide .trialRow[aria-pressed=true]{border-color:#73e0ea8c}
+#flowSide.comparing #flowText{margin-top:clamp(9px,2vh,23px)}
+#decisionPhases:not([hidden]){display:flex;align-items:center;gap:2px;background:#0a1b29;border:1px solid #75aabb44;border-radius:8px;padding:2px;margin-top:17px}
+#process #decisionPhases button{flex:1;padding:6px 2px;font-size:12px;border-radius:5px}
+#process #decisionPhases button[aria-pressed=true]{background:#234150;color:#a6e9ea;border-color:#79c1c544}
+#flowSide.comparing #flowInfo{margin-top:14px}
+#flowSide.comparing #flowNote{padding-top:12px}
+@media(min-width:831px){
+ #flowSide.comparing{padding-block:clamp(17px,3.1vh,32px)}
+ #process #flowSide.comparing #flowValue{margin:4px 0 11px}
+ #flowSide.comparing .flowScore{min-height:clamp(23px,3.3vh,34px)}
+ #flowSide.comparing #flowText{margin-top:12px}
+ #flowSide.comparing #decisionPhases:not([hidden]){margin-top:12px}
+ #flowSide.comparing .drawLabel{margin-top:4px}
+}
+#flowSide.comparing .flowRow{font-size:13px;min-height:clamp(23px,3.5vh,34px)}
+#flowSide .drawLabel{margin-top:9px}
+#flowSide .drawLabel b,#flowSide .drawRange b{font:15px var(--mono);color:var(--glow)}
+#flowSide .drawRange span{color:var(--glow)}
+#flowSide .drawRange b{font-size:13px}
+.drawLine{height:8px;background:#38586b;position:relative;display:flex;margin:8px 0;border-radius:3px}
+.drawLine span{box-shadow:inset -1px 0 #071e31}
+.drawLine span:nth-child(even){background:#528492}
+.drawLine .chosen,.drawLine .chosen:nth-child(even){background:#d69c4e}
+.drawLine i{height:18px;width:2px;position:absolute;top:-5px;transform:translateX(-50%);background:#fff7d8;box-shadow:0 0 3px #071927}
+.drawLine i:before{content:'';width:6px;height:6px;background:#fff7d8;position:absolute;top:-1px;left:-2px;transform:rotate(45deg)}
+.trialNumbers{margin-top:9px;font-size:12px;color:var(--pale)}
+.trialNumbers summary{cursor:pointer;width:fit-content;color:var(--dim)}
+.trialNumbers summary:hover{color:var(--glow)}
+.trialNumbers .flowRow b{font-family:var(--mono);white-space:pre}
+#flowSide.comparing .trialNumbers .flowRow{font-size:12px;min-height:22px}
+@media(max-width:970px){
+ #decisionPhases:not([hidden]){margin-top:7px;gap:1px}
+ #process #decisionPhases button{padding:5px 1px;font-size:11px}
+ .flowMeta:has(#draftCompare:not([hidden])) #flowSource{display:none}
+ #process #flowDraft:not([hidden]) button{padding:4px 6px;font-size:11px}
+ .flowMeta>div{gap:6px}
+ .flowMeta span{padding-right:7px;font-size:16px}
+}
+@media(max-width:450px){
+ .flowMeta:has(#draftCompare:not([hidden])) #flowNumber{display:none}
+ #process #flowSceneTitle{font-size:15px;letter-spacing:0}
+ #flowSide.comparing .flowScore{grid-template-columns:5.5em minmax(6px,1fr) 3.3em}
+ #process #flowSide .trialRow{font-size:11px;padding:1px 0}
+ #flowSide.comparing .flowRow{font-size:11px;gap:4px}
+ #flowSide .drawRange b{font-size:11px}
+}
+@media(max-width:340px),(max-width:690px) and (max-height:430px){
+ .flowMeta:has(#draftCompare:not([hidden])) #flowSceneTitle{display:none}
+}
+#flowSide .flowBrief{border-left:2px solid #76c2d2;padding-left:13px;overflow-wrap:anywhere;white-space:pre-line}
+#flowSide .flowRef{display:block;width:100%;max-height:160px;object-fit:contain;margin-top:12px}
+.flowSwatches{display:flex;gap:9px;margin-top:clamp(12px,2.1vh,25px);max-width:276px}
+.flowSwatches>div{position:relative;flex:1;min-width:0;overflow:hidden;border-radius:5px;border:1px solid var(--line)}
+.flowSwatches canvas{display:block;width:100%;aspect-ratio:1/1}
+.flowSwatches span{position:absolute;bottom:0;left:0;right:0;padding:14px 0 3px;background:linear-gradient(transparent,#04131ecf);color:#fff1d8;text-align:center;font-size:11px}
+@media (min-width:831px) and (max-height:970px){.flowSwatches{max-width:211px;margin-top:12px}}
+@media (min-width:831px) and (max-height:672px){.flowSwatches{max-width:156px;margin-top:9px}}
+#flowPrecision{gap:8px;margin-top:15px}
+#process #flowLoft{align-self:flex-start;color:var(--flowBlue);font-size:13px;margin:12px 0 0 -9px;padding:5px 9px}
+#flowPrecision button{flex:1;font-size:13px;border:1px solid var(--line);padding:6px 8px;border-radius:6px}
+#flowText:empty,#flowInfo:empty{display:none}
+.flowFoot{padding:clamp(8px,1.35vh,18px) var(--flowEdge) clamp(10px,2vh,24px);border-top:1px solid var(--flowBorder)}
+#flowLabels{display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
+#flowLabels button{border-radius:6px;padding:6px 0;font-size:14px;gap:9px}
+#flowLabels small{font-size:13px;opacity:.82}
+#process #flowLabels [aria-current=step],#flowLabels [aria-current=step] small{color:var(--glow);opacity:1}
+#process.live #flowLabels button{opacity:.71}
+#process.live #flowLabels button[aria-current=step]{opacity:1}
+#flowProgress{position:relative;display:flex;align-items:center;height:23px}
+#flowProgress div{border-radius:4px;height:4px;width:100%;background:linear-gradient(90deg,var(--glow) var(--position),#2c4656 var(--position));mask-image:repeating-linear-gradient(to right,#000 0 calc(12.5% - 4px),transparent calc(12.5% - 4px) 12.5%)}
+#process #flowSeek{position:absolute;inset:0 -7px;margin:0;padding:0;height:100%;width:calc(100% + 14px);appearance:none;background:transparent;cursor:pointer;border:0}
+#flowSeek::-webkit-slider-thumb{appearance:none;border-radius:50%;width:14px;height:14px;background:#ffe2ad;box-shadow:0 0 0 4px #dfba6933,0 0 8px #18222c}
+#flowSeek::-moz-range-thumb{border:0;border-radius:50%;width:14px;height:14px;background:#ffe2ad}
+#flowSeek:disabled{visibility:hidden}
+.flowControls{margin-top:clamp(5px,1vh,12px);gap:9px}
+.flowTransport{gap:8px}
+.flowTransport button{width:39px;height:39px;border-radius:50%;padding:0}
+#process #flowPlay{background:var(--glow);color:#11202c;border:none}
+#process #flowPlay:hover{background:#ffe2ab}
+#flowPlay svg{stroke-width:2.5px}
+.flowTransport svg,#flowEnd svg{width:17px;height:17px}
+#process #flowRate{background:#132837;border:1px solid var(--line);border-radius:7px;padding:6px 9px;min-height:32px;min-width:72px;font:14px var(--mono);color:var(--pale);width:auto}
+#flowTiming{font-size:12px;color:var(--dim);margin:0;text-align:center}
+#process.live .flowTransport,#process.live #flowEnd{display:none}
+#process.live #flowTiming{color:var(--mint);text-align:left}
+@media(max-width:1000px){
+ #showProcess{padding:7px 10px;font-size:13px}
+ #flowShips button{padding:6px 10px;font-size:13px;gap:6px}
+ .flowBrand{gap:8px}.flowBrand>svg{display:none}
+ #process #flowUse{padding:7px 10px}.flowActions{gap:4px}
+ #flowShips button span{max-width:6em}
+}
+@media(max-width:760px){
+ #showProcess{padding:7px}
+ #showProcess span{display:none}
+}
+@media(max-height:740px){
+ #flowSide{padding:18px}
+ #process #flowValue{margin:6px 0 12px;font-size:22px}
+ #flowInfo,#flowText{margin-top:14px}
+ #flowSide h4{margin-bottom:5px}
+ #flowSide #flowNote{padding-top:11px}
+ #flowSide .flowRow{min-height:25px;font-size:13px}
+ .flowFoot{padding-top:6px;padding-bottom:9px}
+ #flowLabels button{padding-block:3px}
+ .flowTransport button{width:34px;height:34px}
+ .flowMeta{top:13px}.flowCaption{bottom:12px}
+}
+@media(max-width:830px){
+ #process{--flowEdge:15px;--flowAside:228px}
+ #flowLabels small,.flowMeta small,#flowHint,#flowTiming{display:none}
+ #process.live #flowTiming{display:block}
+ #flowLabels button{font-size:13px}
+ #flowSide{padding:16px}
+ #flowSide .flowRow{font-size:13px}
+ .flowHead{gap:6px;height:54px}
+ #flowShips button{padding:5px 8px}
+ #flowShips button span{max-width:4.2em}
+ #flowShips small{display:none}
+ #process .flowBrand h2{font-size:15px}
+ #flowBadge{padding:4px 7px;font-size:11px}
+}
+@media(max-width:600px), (max-width:830px) and (orientation:portrait){
+ #process{--flowEdge:14px}
+ .flowHead{display:grid;grid-template-columns:auto 1fr;height:auto;padding-block:8px 5px;gap:3px 5px}
+ #flowShips{grid-row:2;grid-column:1/-1;justify-content:stretch}
+ #flowShips:empty{display:none}
+ #flowShips button{flex:1;min-width:0;height:31px;font-size:12px;padding:3px 4px}
+ #flowShips small{display:block;font-size:11px}
+ #flowShips button span{max-width:7em}
+ #process #flowUse{padding:5px 10px;font-size:13px}
+ #flowClose{height:31px}
+ .flowBody{grid-template-columns:100%;grid-template-rows:minmax(0,1fr) clamp(138px,18dvh,176px)}
+ #process.expanded .flowBody{grid-template-rows:minmax(0,1fr) min(42dvh,355px)}
+ #process #flowExtra{display:block;font-size:11px;color:var(--flowBlue);margin:-5px -5px -5px 0;padding:5px}
+ #flowSide{border-left:0;border-top:1px solid var(--flowBorder);padding:12px 14px 14px;display:grid;align-content:start;grid-template-columns:minmax(0,1fr) minmax(0,1.28fr);gap:4px 15px}
+ #flowSide>*{grid-column:1;min-width:0}
+ #flowSide #flowInfo,#flowSide.comparing #flowInfo{grid-area:1/2/6/3;margin:0}
+ #flowSide.comparing:has(#decisionPhases:not([hidden])) #flowLoft{grid-row:5}
+ #flowSide.comparing:has(#decisionPhases:not([hidden])) #flowNote{grid-row:6/8}
+ #flowSide.comparing:has(#decisionPhases:not([hidden])) #flowText{grid-row:6/9}
+ #flowSide #flowText{grid-area:6/2/8/3;margin-top:8px}
+ #flowSide #flowValue{font-size:19px;margin:3px 0 6px}
+ #flowSide #flowNote{grid-row:5/8;margin:0;padding-top:6px;font-size:11px;line-height:1.55}
+ #flowSide h4{font-size:11px;margin-bottom:4px}
+ #flowSide .flowRow,.flowScore{min-height:22px;font-size:12px;gap:5px}
+ #process:not(.expanded) #flowSide{grid-template-rows:auto auto 3px auto 1fr;align-items:start}
+ #process:not(.expanded) :is(#flowNote,#flowText){display:none}
+ #process #flowLoft{font-size:12px;margin:5px 0 0 -8px}
+ #flowSide .flowGauge{width:100%}
+ #flowSide canvas.flowPlot{max-height:99px;object-fit:contain}
+ #process.expanded #flowSide #flowText{margin-top:5px}
+ #process.expanded #flowSide #flowText p{font-size:12px;padding-left:7px}
+ #flowSide .flowRow b{max-width:64%}
+ .flowScore{grid-template-columns:4.5em 1fr 3em}
+ .flowScore small,#flowAmount{font-size:12px}
+ .flowSideTop{font-size:11px;flex-wrap:wrap;gap:3px}
+ #flowPrecision{gap:3px;margin-top:5px}
+ #flowPrecision button{font-size:11px;padding:4px 1px}
+ #flowProgress{height:21px}
+ .flowFoot{padding-block:6px 8px}
+ .flowTransport{gap:4px}
+ #process #flowRate{padding:4px 6px}
+ #flowLabels button{padding:3px 0;font-size:12px}
+ #flowEnd{font-size:12px;padding:6px 0}
+ #flowEnd svg{width:14px}
+ .flowMeta span{font-size:15px;padding-right:10px}
+ #process #flowSceneTitle{font-size:16px}
+ .flowMeta>div{gap:9px}
+ .flowMeta,.flowCaption{font-size:11px}
+ .flowMeta{top:11px}.flowCaption{bottom:9px}
+ .flowMeta small{display:block;font-size:11px}
+ #constructionScene{inset:31px 0 23px}
+}
+@media(max-height:520px) and (min-width:601px){
+ .flowHead{height:42px}
+ .flowFoot{padding:3px var(--flowEdge)}
+ #flowProgress{height:18px}
+ #flowLabels button{font-size:12px;padding:1px}
+ .flowControls{margin-top:0}.flowTransport button{width:30px;height:30px}
+ .flowMeta small,#flowHint{display:none}
+ #process #flowSceneTitle,.flowMeta span{font-size:14px}
+ .flowMeta{top:6px}.flowCaption{font-size:11px;bottom:5px}
+ #constructionScene{inset:22px 0 18px}
+ #process #flowUse{padding:4px 9px}
+}
+@media(max-height:430px) and (max-width:600px){
+ .flowBody{grid-template-columns:1fr 170px;grid-template-rows:1fr}
+ .flowHead{display:flex}
+ .flowBrand h2,#flowUse,#flowBadge:before,#flowShips small{display:none}
+ #flowSide{display:block}
+ #flowSide #flowInfo{margin-top:9px}
+ .flowMeta small{display:none}
+}
+@media(max-width:600px),(max-width:830px) and (orientation:portrait){
+ #flowSide.comparing{padding-block:8px;row-gap:2px}
+ #flowSide.comparing #decisionPhases:not([hidden]){margin-top:3px}
+ #flowSide.comparing #flowLoft{margin:0 0 0 -6px;padding:4px 6px;justify-self:start}
+ #process:not(.expanded) #flowSide.comparing:has(#decisionPhases:not([hidden])){grid-template-rows:auto auto 3px auto auto}
+ #process.expanded .flowBody:has(#flowSide.comparing){grid-template-rows:minmax(0,1fr) clamp(140px,35dvh,310px)}
+}
+@media(max-height:430px) and (max-width:830px){
+ #process .flowMeta:has(#draftCompare:not([hidden])) #flowNumber{display:none}
+ #process #flowDraft:not([hidden]) button{padding-block:2px}
+}

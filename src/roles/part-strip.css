@@ -1,0 +1,119 @@
+/* Contextual choices and dimensions, outside the camera gestures. */
+#partStrip{
+  --accent:#ffda95;--ink:#0d2535;
+  position:fixed;display:grid;grid-template-columns:minmax(0,1fr);
+  z-index:14;gap:var(--gap);padding:var(--padding);margin:0;pointer-events:auto;
+  border:1px solid #bfddec50;border-radius:calc(10px + var(--padding));
+  background:linear-gradient(155deg,#19394af7,#091c2afc);
+  box-shadow:0 9px 28px #04121f4d,0 2px 5px #030b1240,inset 0 1px #effbff16;
+  backdrop-filter:blur(14px);user-select:none;touch-action:manipulation
+}
+#partStrip .pieces{gap:var(--gap)}
+#partStrip:has(.partSizes:not([hidden])){grid-template-rows:auto minmax(0,1fr)}
+#partStrip .partSizes{
+  min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  display:grid;grid-template-columns:minmax(0,1fr);column-gap:14px;
+  margin:1px 3px 0;padding:4px 3px 0;border-top:1px solid #c1deeb2b
+}
+#partStrip .fineSlide{
+  display:grid;grid-template-columns:62px minmax(24px,1fr) 48px;
+  align-items:center;gap:7px;font-size:12px;cursor:default
+}
+#partStrip .fineSlide span{gap:7px;white-space:nowrap}
+#partStrip .fineSlide .lineArt{width:18px;height:18px}
+#partStrip .fineSlide output{text-align:right;font:12px var(--mono);white-space:nowrap;color:var(--accent)}
+#partStrip .fineSlide input{
+  min-width:0;width:100%;margin:0;height:32px;appearance:none;background:transparent;touch-action:none
+}
+#partStrip .fineSlide input:focus-visible{outline:1px solid #ffda95;outline-offset:-1px;border-radius:6px}
+#partStrip .fineSlide:has(:disabled){opacity:.56}
+#partStrip .fineSlide input:disabled{cursor:default}
+#partStrip.tight .partSizes{grid-template-columns:repeat(2,minmax(0,1fr));padding-top:5px;column-gap:16px}
+#partStrip.tight .fineSlide{grid-template-columns:1fr auto;gap:0;line-height:16px}
+#partStrip.tight .fineSlide span{gap:5px}
+#partStrip.tight .fineSlide .lineArt{width:15px;height:15px}
+#partStrip.tight .fineSlide input{grid-column:1/-1;grid-row:2;height:24px}
+#partStrip.low .partSizes{padding-top:1px;column-gap:15px}
+#partStrip.low .fineSlide{grid-template-columns:auto minmax(30px,1fr) 36px;gap:5px}
+#partStrip.low .fineSlide .lineArt{display:none}
+#partStrip.low .fineSlide input{grid-area:auto}
+#partStrip.low .fineSlide output{font-size:11px}
+#partStrip:after{
+  content:"";position:absolute;pointer-events:none;left:var(--tip);width:11px;height:11px;
+  background:var(--ink);transform:translateX(-50%) rotate(45deg)
+}
+#partStrip[data-side="above"]:after{bottom:-6px;border-right:1px solid #bfddec55;border-bottom:1px solid #bfddec55}
+#partStrip[data-side="below"]:after{top:-6px;background:#163344;border-left:1px solid #bfddec55;border-top:1px solid #bfddec55}
+#partStrip:is([data-side="left"],[data-side="right"]):after{top:var(--tip);left:auto;transform:translateY(-50%) rotate(45deg)}
+#partStrip[data-side="left"]:after{right:-6px;border-right:1px solid #bfddec55;border-top:1px solid #bfddec55}
+#partStrip[data-side="right"]:after{left:-6px;background:#163344;border-left:1px solid #bfddec55;border-bottom:1px solid #bfddec55}
+#partStrip .picture{
+  height:var(--tile-h);width:100%;border-radius:10px;
+  background:radial-gradient(ellipse at 50% 57%,#8fb8c326,transparent 86%);
+  border:1px solid #cee7ef12;box-shadow:none;color:#d6e3e6
+}
+#partStrip .picture:hover{background-color:#b8eaff17;border-color:#d5ecf84d}
+#partStrip .picture[aria-pressed="true"]{
+  border-color:#ffd890;background-color:#efbb6121;color:#ffda95;
+  box-shadow:inset 0 0 0 1px #ffe2a936,inset 0 -5px 18px #ffc46f1c
+}
+#partStrip .picture:focus{outline:0}
+#partStrip.usingKeys .picture:focus-visible{outline:2px solid #ffdfab;outline-offset:1px}
+#partStrip .pieceArt{width:min(94%,var(--tile-h) * 1.25);transition:scale .12s ease;transform-origin:0 0}
+#partStrip [data-choice="bare"] .pieceArt{
+  filter:brightness(2.1) drop-shadow(1px 0 #fed791) drop-shadow(-1px 0 #b47637)
+}
+#partStrip .ensign{width:76%;height:76%}
+#partStrip .detailArt{width:85%;height:82%}
+#partStrip .picture:hover .pieceArt{scale:1.04}
+#partStrip .lineArt,#partActions .lineArt{fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+#partStrip .detailArt{stroke-width:1.45}
+@media(prefers-reduced-motion:no-preference){
+  #partStrip:not([hidden]){animation:partOpen .13s ease-out}
+  @keyframes partOpen{from{opacity:0}}
+}
+@media(max-width:520px),(max-height:420px){
+  #partStrip .picture{border-radius:7px}
+}
+@media(prefers-reduced-motion:reduce){
+  #partStrip .picture,#partStrip .pieceArt{transition:none}
+}
+/* Keep the composer's dimensions (and its unsent text and image). */
+body.compact.partDraft #dream{visibility:hidden;pointer-events:none}
+#partActions{
+  grid-column:1;grid-row:-2/-1;align-self:end;justify-self:center;display:flex;
+  z-index:5;position:relative;pointer-events:auto;gap:4px;align-items:center;
+  border-radius:28px;padding:5px;background:linear-gradient(125deg,#102c40fa,#091c2bfa);
+  box-shadow:0 5px 22px #04112242;border:1px solid #cdeaff44
+}
+#partActions button{padding:0 10px;height:40px;min-width:40px;border-radius:20px}
+#partActions .lineArt{width:19px;height:19px}
+#partActions button.gold{padding:0 19px;margin-left:4px}
+#partActions button.gold:disabled{opacity:.8}
+.partDraft #lineup button.card:disabled{opacity:.6}
+.partDraft #lineup button.card.on{opacity:1}
+body.clean :is(#partStrip,#partActions){visibility:hidden}
+/* A single reversible command, independent of camera, weather and edits. */
+#sailHoist{
+  position:absolute;z-index:3;right:clamp(9px,2.5vw,50px);bottom:clamp(10px,4vh,46px);
+  display:flex;justify-content:center;align-items:center;gap:7px;pointer-events:auto;
+  height:42px;width:clamp(86px,7.15vw,100px);padding:0 10px;font-size:14px;font-weight:600;line-height:1;
+  color:#f3f7f9;background:linear-gradient(115deg,#16364aea,#0a2031ee);
+  border-radius:24px;border:1px solid #bddcee66;box-shadow:0 3px 15px #04142142;
+  backdrop-filter:blur(12px);touch-action:manipulation
+}
+#sailHoist:hover,#sailHoist:focus-visible{border-color:#ffda95;background:#153248}
+#sailHoist svg{width:25px;flex:none;color:#ffda95}
+#sailHoist.stowing .haulArrow{transform:translateY(24px) scaleY(-1)}
+body:not(.compact) #sailHoist,body:is(.clean,[data-opening],.shipEditing,.studyLive) #sailHoist{display:none}
+@media(max-width:509px),(max-width:760px) and (min-height:576px){
+  #sailHoist{bottom:auto;top:6px;right:10px;width:76px;gap:4px;height:39px;font-size:13px}
+  #sailHoist svg{width:22px}
+}
+@media(max-height:460px) and (min-width:510px){
+  #sailHoist{right:calc(clamp(9px,2.5vw,50px) + clamp(57px,7.15vw,126px) + 10px);bottom:5px;height:36px;width:76px;gap:4px;font-size:13px}
+}
+@media(max-height:590px){
+  #partActions{padding:3px}
+  #partActions button{height:34px}
+}

@@ -1,0 +1,13 @@
+{
+  "name": "pelagos-glm-preview",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": { "ALLOWED_ORIGINS": "http://127.0.0.1:54947" },
+  "ratelimits": [
+    { "name": "DESIGN_LIMIT", "namespace_id": "54947", "simple": { "limit": 8, "period": 60 } }
+  ]
+}

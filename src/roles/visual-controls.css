@@ -1,0 +1,208 @@
+/* Local ship revisions. The complete parameter editor keeps its full labels. */
+.shipEditing #drawer{
+  --accent:#ffda95;--subtle:#aec5d3;--line:#c2e6ff21;
+  background:linear-gradient(158deg,#122d3efc,#0c202efc 54%,#0a1b28fc);
+  border-color:#acddf437;border-radius:21px;box-shadow:0 12px 28px #0003,inset 0 1px #e6fcff08
+}
+.shipEditing .drawerHeading{padding:11px 10px 4px 19px;border:0;color:var(--subtle)}
+.shipEditing #panelTitle{font-size:16px;letter-spacing:.04em}
+.shipEditing .lineArt{fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+.shipEditing #detail>.label{display:none}
+.shipEditing #shipTools{display:flex;align-items:center;gap:2px}
+.shipEditing #shipTools>#revert{margin:0;line-height:1;color:var(--subtle);padding:8px}
+.shipEditing #shipTools>#revert:enabled{color:var(--accent)}
+.shipEditing #shipAsk{margin:7px 16px 0}
+.shipEditing .askEntry{padding:4px 4px 4px 12px;gap:9px;background:#05151fc4;border-color:#cce6ef35;border-radius:22px}
+.shipEditing .askEntry:focus-within{border-color:#edc886aa}
+.shipEditing #editApply{border-radius:50%;padding:0;width:32px;height:32px;flex:none;color:#30230f;background:var(--accent)}
+.shipEditing #editApply:disabled{opacity:1;background:#375365;color:#c3d8e1}
+.shipEditing #editApply:enabled:hover{background:#ffeac1}
+.shipEditing #editApply svg{width:18px;height:18px;stroke-width:2}
+.shipEditing #editUndo{padding:2px 6px}
+.shipEditing #panelTitle:has(+#editResponse:not([hidden])){display:none}
+.shipEditing .drawerHeading #editResponse{margin:0;flex:1;min-width:0;color:var(--accent);font-size:13px}
+.shipEditing .drawerHeading #editStatus{flex:0 1 auto;min-width:0;line-height:1.3}
+.shipEditing .drawerHeading #editUndo{width:32px;height:32px;padding:6px}
+.shipEditing #shipParts{margin:12px 16px 0;padding:3px;gap:3px;border-radius:13px;background:#061723a6}
+.shipEditing #shipParts button{height:44px;gap:5px;min-width:0;color:#acc4d1;border-radius:10px}
+.shipEditing #shipParts button[aria-pressed=true]{background:#284657;box-shadow:0 1px 3px #0002,inset 0 1px #fff1;color:var(--accent)}
+.shipEditing #shipParts button:hover{color:var(--accent)}
+.shipEditing #shipParts button[aria-pressed=false] span{display:none}
+.shipEditing #shipParts svg{width:25px;height:25px;stroke-width:1.55}
+.shipEditing #sidebar{padding:17px 16px 12px;overflow-anchor:none;scrollbar-width:thin;scrollbar-color:#7293a65c transparent}
+.shipEditing #shipFooter{grid-template-columns:.84fr 1.16fr 1.16fr;gap:7px;padding:12px 16px 14px;border-color:var(--line)}
+.shipEditing #shipFooter button{height:41px;gap:5px;font-size:13px}
+.shipEditing :is(#shipOnline,#shipExport){background:#a7d7f008;border-color:#bad9e938;color:#d7e7ee}
+.shipEditing #shipFooter button:not(.gold):hover:not(:disabled){border-color:#ebcc91aa;color:var(--accent)}
+.shipEditing #shipExport svg{width:16px;height:16px}
+.shipEditing .visualGroup{padding:0;min-width:0}
+#viewer canvas[data-over-part]:not(:active){cursor:pointer}
+.visualGroup .pickedRow .pieceHeading b,.visualGroup[data-target="rig.sail"] .mastToolbar b{color:var(--accent)}
+.visualGroup .pickedRow+.mastToolbar,.visualGroup .pickedRow+.pieceHeading{margin-top:14px}
+.visualGroup .pickedRow .pieces:not(.linePieces):not(.hulls) .picture{height:clamp(62px,10dvh,96px)}
+.visualGroup .pickedRow.dyes{margin:2px 0 10px}
+.visualGroup[data-target="rig.sail"] .sailPieces{margin-top:7px}
+.visualGroup[data-target="rig.sail"] .mastPlan{margin:14px auto 9px}
+@media(max-height:575px),(max-width:365px){
+  .visualGroup[data-target="rig.sail"] .sailPieces{margin:0}
+  .shipEditing .visualGroup[data-target="rig.sail"] .mastToolbar{margin-bottom:5px}
+  .shipEditing #controls .visualGroup[data-target="rig.sail"] .sailPieces .picture{height:38px}
+}
+.pieceHeading,.mastToolbar{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+  margin:0 1px 8px;font-size:13px;line-height:1.45;color:#dfeef5
+}
+.pieceHeading b,.mastToolbar b{font-weight:550}
+.pieceHeading span{font-size:12px;color:var(--subtle)}
+.visualGroup .choiceStrip+.choiceStrip,.visualGroup :is(.mastPlan,.dyes,.fineSlide)+.choiceStrip{margin-top:15px}
+.pieces{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:7px}
+.pieces .picture{
+  position:relative;display:flex;align-items:center;justify-content:center;isolation:isolate;overflow:hidden;
+  height:clamp(52px,7.5dvh,66px);min-width:0;margin:0;padding:0;cursor:pointer;
+  background:radial-gradient(ellipse at 50% 62%,#2c4c5b99,transparent 82%),#132c3d;
+  border:1px solid #cbdbe91f;border-radius:11px;color:#b6ced9;
+  transition:border-color .14s,background-color .14s,box-shadow .14s
+}
+#sidebar .picture input[type=radio]{
+  position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:2;appearance:none
+}
+.pieces .picture:hover{border-color:#ecdcbb8a;color:var(--accent);background-color:#224458}
+.pieces .picture:has(:checked),.pieces .picture[aria-pressed=true]{
+  background:radial-gradient(ellipse at 45% 70%,#ffda9317,transparent 85%),#303d40;
+  border-color:#f4ca84;box-shadow:inset 0 0 0 .5px #efbd70b8;color:#ffdd9d
+}
+.pieces .picture:has(:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+.pieceArt{
+  display:block;position:absolute;pointer-events:none;left:50%;top:50%;width:88%;aspect-ratio:1;
+  transform:translate(-50%,-50%);background-image:var(--part-images);
+  background-repeat:no-repeat;background-size:600% 500%;filter:drop-shadow(0 2px 2px #01081166)
+}
+.pieces .lineArt{width:23px;height:23px;opacity:.84}
+.pieces.hulls .picture{height:clamp(70px,10.4dvh,98px);padding-bottom:10px;align-items:end}
+.pieces.hulls .picture span{font-size:12px;line-height:1.3}
+.pieces.hulls .pieceArt{top:37%;width:94%}
+.pieces.hulls .waterline{position:absolute;top:37%;left:50%;transform:translate(-50%,-50%);width:92%;max-height:56%}
+#partStrip .waterline{width:92%;height:88%;pointer-events:none}
+.pieces.sailPieces .picture{height:clamp(54px,7.9dvh,73px)}
+.sailPieces .pieceArt,.galleryPieces .pieceArt,.figurePieces .picture:nth-child(n+3) .pieceArt{height:92%;width:auto}
+.figurePieces .picture:nth-child(-n+2) .pieceArt,.pieces.themes .pieceArt{width:104%}
+.pieces .picture[data-paint]{height:clamp(52px,7.3dvh,68px);border-radius:10px}
+.pieces.themes .pieceArt{top:43%}
+.pieces .paintStripe{position:absolute;bottom:0;left:0;right:0;height:10px;box-shadow:0 -1px #ffffff26}
+.pieces.linePieces .picture{height:40px}
+.pieces .detailArt{width:47px;height:32px;stroke-width:1.45}
+.pieces.shieldPieces .pieceArt{height:98%;width:auto}
+.visualGroup .dyes{margin:14px 0 18px}
+.dye{display:flex;flex-direction:column;gap:5px;align-items:center;cursor:pointer;color:#c0d2db;font-size:12px}
+#sidebar .dye input[type=color]{appearance:none;cursor:pointer;margin:0;padding:2px;width:37px;height:37px;border:1px solid #94aec56b;border-radius:50%;background:#061721}
+#sidebar .dye input[type=color]:hover{border-color:var(--accent)}
+.dye input::-webkit-color-swatch-wrapper{padding:0}
+.dye input::-webkit-color-swatch{border:0;border-radius:50%}
+.dye input::-moz-color-swatch{border:0;border-radius:50%}
+.emblems canvas{max-width:88%;height:86%;pointer-events:none;aspect-ratio:1}
+.woven{width:76%;height:68%;border-radius:4px;box-shadow:0 2px 3px #0003;transform:perspective(100px) rotateX(15deg);pointer-events:none;
+ background:repeating-linear-gradient(90deg,#854f2926 0 1px,transparent 1px 6px),linear-gradient(#cca96e,#fff1cf 40%,#e2bf8a)}
+.woven.hem1{outline:3px double #304e68;outline-offset:-5px}
+.woven.hem2{border:2px solid #85532b;outline:1px solid #ffe39d;outline-offset:-3px;position:relative}
+.woven.hem2:after{content:"";position:absolute;left:2px;right:2px;bottom:2px;height:6px;
+  background:conic-gradient(from 45deg at 50% 100%,#ffdc8e 90deg,#263e58 0 270deg,#ffdc8e 0) 0 0/8px 3px repeat-x,
+   conic-gradient(from -45deg at 50% 0,#263e58 90deg,#ffdc8e 0 135deg,#263e58 0 225deg,#ffdc8e 0 270deg,#263e58 0) 0 100%/8px 3px repeat-x}
+.woven.hem3{background:repeating-linear-gradient(90deg,#25435a 0 12%,transparent 12% 24%),linear-gradient(#cfaa77,#fff2d1 60%,#d0ab74)}
+
+.visualGroup .diagram{
+  position:relative;isolation:isolate;color:#aacada;
+  background:linear-gradient(90deg,#a8d6f108 1px,transparent 1px) 50% 50%/17px 17px,
+    linear-gradient(#a8d6f108 1px,transparent 1px) 50% 50%/17px 17px,#071e2c75;
+  border:1px solid #bfe0fa14;border-radius:12px;overflow:hidden
+}
+.linesPlan{margin:15px 0 8px}
+.planArt{display:block;width:100%;height:auto;stroke:currentColor;fill:none;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
+.planArt .belly{fill:#4e83974d;stroke:#83b1c3}
+.planArt .width{fill:#75baca1f;stroke:#c3e6ef}
+.planArt .sheerView .width{fill:none}
+.planArt .guide,.planArt .rib,.planArt .stay{stroke-width:.75;stroke:#80adbe80}
+.planArt .datum,.planArt .guide{stroke-dasharray:3 4;stroke-width:.85}
+.planArt .guide{opacity:.76}
+.planArt .foot{stroke:#ffd797;fill:#193143}
+.linesPlan .planArt g[class^=measure]{stroke:#ffda99}
+.visualGroup:has(.fineSlide:is(:hover,:focus-within)) .linesPlan g[class^=measure]{opacity:.26}
+.visualGroup:has(.fineSlide:is(:hover,:focus-within) [data-field=length]) .linesPlan .measureLength,
+.visualGroup:has(.fineSlide:is(:hover,:focus-within) [data-field=beam]) .linesPlan .measureBeam,
+.visualGroup:has(.fineSlide:is(:hover,:focus-within) [data-field="hull.mid"]) .linesPlan .measureFreeboard,
+.visualGroup:has(.fineSlide:is(:hover,:focus-within) [data-field="hull.draft"]) .linesPlan .measureDraft{opacity:1;stroke-width:1.9}
+.mastToolbar{margin-bottom:8px}
+.mastToolbar b span{margin-left:6px;font-weight:400;color:var(--subtle)}
+.mastCount{display:flex;border:1px solid #c5e3f82b;border-radius:10px;align-items:center}
+.mastCount button{height:32px;width:34px;padding:0;color:#c6dce7}
+.mastCount b{min-width:33px;text-align:center;color:var(--accent);font-size:15px;font-variant-numeric:tabular-nums}
+.planArt .other{color:#8eb2c4}
+.planArt .chosen{color:var(--accent);stroke-width:1.4}
+.planArt .flag,.detailArt .flag{fill:currentColor;stroke:none}
+.planArt .sheet,.detailArt .sheet{fill:currentColor;fill-opacity:.35;stroke-width:.92}
+.planArt .chosen .sheet{fill-opacity:.8}
+.mastPlan .pickMast{position:absolute;top:0;bottom:0;padding:0;outline-offset:-3px;color:#b5d2df}
+.mastPlan .pickMast span{position:absolute;left:var(--anchor);bottom:3%;width:21px;height:21px;line-height:21px;text-align:center;transform:translateX(-50%);border-radius:50%;font-size:12px;background:#244558}
+.mastPlan .pickMast[aria-pressed=true] span{background:var(--accent);color:#213441;font-weight:700}
+.mastPlan .pickMast:hover span{box-shadow:0 0 0 1.5px #ffda99}
+.visualGroup .fineSlide{display:grid;grid-template-columns:62px minmax(36px,1fr) 54px;align-items:center;gap:8px;min-height:42px;font-size:13px}
+.fineSlide span{display:flex;align-items:center;gap:8px;color:#d9e9ef}
+.fineSlide .lineArt{width:20px;height:20px;stroke-width:1.4;color:#a7bbca}
+.fineSlide:hover .lineArt{color:var(--accent)}
+.visualGroup .fineSlide output{font:13px var(--mono);text-align:right;color:var(--accent);white-space:nowrap}
+#controls .fineSlide input[type=range]{appearance:none;background:transparent;margin:0;min-height:32px}
+.fineSlide input::-webkit-slider-runnable-track{height:3px;border-radius:4px;background:linear-gradient(90deg,#f1cc8e var(--progress),#48606d var(--progress))}
+.fineSlide input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;margin-top:-5px;border-radius:50%;background:#ffdc9d;box-shadow:0 1px 3px #0004}
+.fineSlide input::-moz-range-thumb{border:0;background:#ffdc9d;width:13px;height:13px}
+.fineSlide input::-moz-range-track{background:#48606d;height:3px}
+.fineSlide input::-moz-range-progress{background:#f1cc8e;height:3px}
+.visualGroup #extraParts .fineSlide{grid-template-columns:98px minmax(34px,1fr) 43px;gap:6px}
+.visualGroup .expandParts{width:100%;font-size:13px;color:var(--subtle);gap:9px;padding:12px 2px;margin-top:12px;border-top:1px solid var(--line);border-radius:0}
+.expandParts svg:first-child{width:16px;height:16px}
+.expandParts svg:last-child{margin-left:auto}
+.expandParts[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.visualGroup #extraParts{padding-bottom:9px}
+@media(max-height:740px),(max-width:760px){
+  .shipEditing #shipAsk{margin:4px 11px 0}
+  .shipEditing #shipParts{margin:7px 11px 0}
+  .shipEditing #shipParts button{height:36px}
+  .shipEditing #shipParts svg{width:22px;height:22px}
+  .shipEditing .drawerHeading{padding:4px 9px 2px 14px}
+  .shipEditing #shipFooter{padding:8px 11px}
+  .shipEditing #sidebar{padding:11px 12px}
+  .shipEditing .askEntry{padding:2px 3px 2px 10px}
+  .visualGroup .fineSlide{min-height:36px}
+  .visualGroup .pieces{gap:5px}
+  .visualGroup .diagram{margin-top:7px}
+  .visualGroup .choiceStrip+.choiceStrip,.visualGroup :is(.mastPlan,.dyes,.fineSlide)+.choiceStrip{margin-top:9px}
+  .visualGroup .pieceHeading{margin-bottom:6px}
+  .visualGroup .expandParts{padding-block:9px;margin-top:7px}
+}
+@media(max-width:760px) and (min-height:576px),(max-width:509px){
+  .shipEditing main.editing{grid-template-rows:minmax(0,1fr) clamp(320px,55dvh,496px)}
+  .shipEditing #sidebar{padding:10px 13px 16px}
+  .shipEditing #controls .visualGroup{display:flex;flex-direction:column}
+  .shipEditing #controls .linesPlan{display:grid;align-items:center;grid-template-columns:1fr 1fr;margin:4px 0 5px;padding-block:4px}
+  .shipEditing #controls .linesPlan .planArt{width:100%;height:auto}
+  .shipEditing #controls .hulls{margin-bottom:5px}
+  .shipEditing #controls .hulls .picture{height:74px;padding-bottom:7px}
+  .shipEditing #controls .sailPieces .picture{height:clamp(44px,5.34dvh,55px)}
+  .shipEditing .visualGroup .pieces{gap:6px}
+  .mastToolbar{margin-block:0 4px}
+  .mastPlan{width:min(100%,238px);margin-inline:auto}
+  .shipEditing .visualGroup .mastPlan{margin-top:0}
+}
+@media(max-height:575px),(max-width:365px){
+  .shipEditing #shipFooter button{height:35px;font-size:12px;gap:3px}
+  .shipEditing #shipFooter{padding:6px 9px}
+  .shipEditing #shipParts button{height:33px;gap:3px}
+  .shipEditing #shipParts svg{width:20px;height:20px}
+  .shipEditing #shipAsk{margin-top:1px}
+  .shipEditing #shipParts{margin-top:5px}
+  .shipEditing .pieces.hulls .picture{height:67px}
+  .shipEditing #sidebar{padding:8px 11px}
+  .shipEditing .visualGroup .fineSlide{min-height:33px}
+  .shipEditing .drawerHeading{padding-block:2px}
+}
+@media(max-width:509px) and (max-height:500px){
+  .shipEditing main.editing{grid-template-rows:minmax(0,1fr) 64dvh}
+}

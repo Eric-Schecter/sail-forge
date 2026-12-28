@@ -1,0 +1,27 @@
+{
+  "name": "sail-forge",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "build": "npm run build:pages",
+    "build:pages": "node tools/roles/live-release.mjs --pages",
+    "build:browser": "node tools/roles/build-browser.mjs",
+    "build:glm": "node tools/roles/live-release.mjs --glm",
+    "build:cloudflare": "node tools/roles/live-release.mjs --cloudflare",
+    "start:glm": "node tools/roles/glm-local.mjs",
+    "test:worker": "node tools/roles/cloudflare-check.mjs && node tools/roles/public-worker-check.mjs",
+    "test": "npm run test:worker"
+  },
+  "dependencies": {
+    "@nova/render-web": "https://github.com/Eric-Schecter/nova-render/releases/download/v0.11.0/nova-render-web-0.11.0.tgz",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.80",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "playwright-core": "1.55.0",
+    "pngjs": "7.0.0",
+    "vite": "6.4.3"
+  }
+}

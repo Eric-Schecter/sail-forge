@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0a1721">
+  <title>SailForge · 自由设计</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg class="crest" viewBox="0 0 52 52" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M25 3 27 7 25 11 23 7Z M25 10V37M15 14 11 34 M35 14 40 34 M4 35 Q24 40 49 31 L41 39 Q27 44 11 40Z M9 44Q17 47 25 44T42 44"/><path fill="currentColor" stroke="none" d="M23 10Q21 24 23 34L12 32Q19 24 23 10M27 9Q39 18 37 32L27 34Q31 24 27 9M14 15Q12 28 9 32L4 31Q10 24 14 15M37 17L47 29 40 31Z"/></svg><h1>SailForge</h1><span>3D SHIPYARD</span></div>
+  <nav>
+    <label class="link" title="打开从本版导出的 GLB 或 JSON，恢复设计"><input hidden type="file" id="read" accept=".glb,.json"><i data-i="folder"></i>打开设计</label>
+    <button id="save" class="link" title="保存可再次修改的设计参数"><i data-i="save"></i>存图纸</button>
+    <button id="export" class="gold" disabled><i data-i="download"></i>导出 GLB</button>
+  </nav>
+</header>
+<main>
+ <div id="bench">
+  <section class="stage" aria-label="三维预览">
+    <div id="viewer"></div>
+    <div class="plate">
+      <div class="eyebrow" id="plateid">DESIGN  /  01</div>
+      <h2 id="title">自由设计</h2>
+      <p id="spec"></p>
+    </div>
+    <div class="history box">
+      <button id="undo" title="撤销 Ctrl+Z" disabled><i data-i="undo"></i></button>
+      <button id="redo" title="重做 Ctrl+Y" disabled><i data-i="redo"></i></button>
+    </div>
+    <div class="cams box">
+      <button data-angle="hero" title="回到展示视角" class="on"><i data-i="cube"></i></button>
+      <button data-angle="front">正面</button><button data-angle="side">侧面</button><button data-angle="back">背面</button>
+      <button data-angle="quarter">45°</button><button data-angle="deck">甲板</button>
+    </div>
+    <div class="tools box">
+      <button id="out" title="缩小"><i data-i="minus"></i></button><button id="in" title="放大"><i data-i="plus"></i></button>
+      <button id="fit" title="重新取景"><i data-i="fit"></i></button>
+    </div>
+    <div id="wait" role="status">正在铺设船板…</div>
+  </section>
+  <section class="deck" aria-label="设计对比">
+    <div class="row"><h3>候选方案<span id="counter"></span></h3>
+      <button id="more" class="text"><i data-i="shuffle"></i>换一批</button>
+    </div>
+    <div id="lineup"></div>
+  </section>
+ </div>
+ <aside>
+   <div class="nav" role="group" aria-label="设计模式">
+     <button data-tab="dream" class="on"><i data-i="star"></i>AI 设计</button>
+     <button data-tab="detail"><i data-i="tune"></i>局部调整</button>
+   </div>
+   <div id="sidebar">
+    <section id="dream">
+     <div class="row heading"><h3>描述你想要的船</h3><button class="text minor" id="clear">清空</button></div>
+     <textarea id="prompt" maxlength="560" aria-label="船只描述" placeholder="例如，给我一艘能穿越浅滩的快船，双桅三角帆，低尾楼。也可以只放参考图。"></textarea>
+     <div class="chips" id="examples"></div>
+     <div class="row label"><h3>参考图 <small>可选</small></h3><button id="sample" class="text minor">试用侧视图</button></div>
+     <label id="drop" tabindex="0">
+       <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+       <i data-i="image"></i>
+       <span>点击或拖入一张图片<small>纯色背景、船首向右的单船侧视图最佳</small></span>
+     </label>
+     <div id="ref" hidden>
+       <button id="enlarge" title="查看识别标注"><img id="overlay" alt="参考图与识别出的桅杆"></button>
+       <div><p id="recognition"></p><div class="row"><button id="flip" class="text">水平翻转</button><button id="remove" class="text minor">移除</button></div></div>
+     </div>
+     <div class="row label"><h3>保留当前设计</h3><button class="text minor" id="unlock">解除全部</button></div>
+     <div id="locks"></div>
+     <div class="row model">
+       <label>推理方式<select id="source"><option value="light">本机轻量模型</option><option value="folder">Qwen 3.5 · 选择目录</option><option value="hf">Qwen 3.5 · 在线取权重</option><option value="mirror">Qwen 3.5 · 镜像</option></select></label>
+       <label>随机种子<input id="seed" type="number" min="0" max="4294967295" value="2026" step="1"></label>
+     </div>
+     <label id="siteFolder" class="link" hidden><i data-i="folder"></i><span>选择本机权重目录</span><input id="folder" type="file" webkitdirectory multiple hidden></label>
+     <p id="disclosure"></p>
+     <div class="row actions"><button id="go" class="gold"><i data-i="star"></i><span>生成 3 个方案</span></button><button id="random" title="随机生成一组新设计"><i data-i="dice"></i>随机</button></div>
+     <div id="result" hidden><h4>设计依据</h4><p id="why"></p></div>
+    </section>
+    <section id="detail" hidden>
+      <div class="row label"><h3>修改当前方案</h3><button id="revert" class="text minor">还原此案</button></div>
+      <div id="controls"></div>
+    </section>
+    <p id="message" role="alert"></p>
+   </div>
+ </aside>
+</main>
+<footer>
+ <span><i data-i="mouse"></i>拖动旋转　·　滚轮缩放　·　右键平移</span>
+ <span id="quality"></span>
+</footer>
+<dialog id="dialog"><button id="close" aria-label="关闭"><i data-i="x"></i></button><h3>图像测量</h3>
+  <img id="refbig" alt="桅位、甲板和船底的测量线"><p>青线为测得的桅杆，金线为甲板和船底轮廓。船宽和看不见的结构由模型推断，可在「局部调整」修改。</p>
+</dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

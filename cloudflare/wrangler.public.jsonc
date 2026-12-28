@@ -1,0 +1,19 @@
+{
+  "name": "sailforge-design",
+  "main": "public-worker.mjs",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": {
+    "DAILY_TOTAL": "100",
+    "DAILY_PER_IP": "10",
+    "MINUTE_PER_IP": "3"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "DESIGN_QUOTA", "class_name": "DesignQuota" }]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["DesignQuota"] }
+  ]
+}

@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-CN" data-sight>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0a1721">
+  <title>SailForge · 3D Shipyard</title>
+  <meta name="description" content="Design and customize historical sailing ships in 3D. Describe a ship, adjust its rig and hull, and export a GLB.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230e293e%27/%3E%3Cpath fill=%27%23ffdb92%27 d=%27M15 4 5 20l10-2zM17 7v11l10 2zM3 22h26l-5 5H8z%27/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./process.css">
+  <link rel="stylesheet" href="./scene-study.css">
+  <link rel="stylesheet" href="./progress-net.css">
+  <link rel="stylesheet" href="./spatial.css">
+  <link rel="stylesheet" href="./guide.css">
+  <link rel="stylesheet" href="./sight.css">
+  <link rel="stylesheet" href="./visual-controls.css">
+  <link rel="stylesheet" href="./part-strip.css">
+</head>
+<body>
+<div id="viewer" title="拖动旋转 · 滚轮缩放 · 右键平移 · 双击复位 · H 隐藏界面"></div>
+<header>
+  <div class="brand">
+    <button type="button" id="files" data-pop="fileMenu" aria-expanded="false" aria-controls="fileMenu" aria-label="SailForge，文件菜单" title="打开设计、存图纸">
+      <svg class="crest" viewBox="0 0 52 52" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M25 3 27 7 25 11 23 7Z M25 10V37M15 14 11 34 M35 14 40 34 M4 35 Q24 40 49 31 L41 39 Q27 44 11 40Z M9 44Q17 47 25 44T42 44"/><path fill="currentColor" stroke="none" d="M23 10Q21 24 23 34L12 32Q19 24 23 10M27 9Q39 18 37 32L27 34Q31 24 27 9M14 15Q12 28 9 32L4 31Q10 24 14 15M37 17L47 29 40 31Z"/></svg><span>SailForge</span><i data-i="down"></i>
+    </button>
+    <div id="fileMenu" class="popup file-menu" hidden>
+      <label class="link" tabindex="0" role="button" id="readButton"><input hidden type="file" id="read" accept=".glb,.json"><i data-i="folder"></i>打开设计</label>
+      <button id="save"><i data-i="save"></i>存图纸</button>
+      <p>支持本应用导出的 GLB 或 JSON</p>
+    </div>
+  </div>
+  <div id="topKey" class="signalKey" hidden></div>
+  <nav aria-label="编辑与导出">
+    <div class="history" hidden>
+      <button id="undo" title="撤销 Ctrl+Z" aria-label="撤销" disabled><i data-i="undo"></i></button>
+      <button id="redo" title="重做 Ctrl+Y" aria-label="重做" disabled><i data-i="redo"></i></button>
+    </div>
+    <button id="sceneStudy" aria-label="场景推演" title="在当前场景查看设计选择和建造过程" aria-pressed="false" aria-controls="studyPanel" hidden><i data-i="volume"></i><span>场景推演</span></button>
+    <button id="showProcess" aria-label="生成过程" title="查看设计和三维建造过程" aria-haspopup="dialog" disabled><i data-i="flow"></i><span>生成过程</span></button>
+    <button id="customize" aria-label="调整" data-tab="detail" aria-controls="detail" aria-expanded="false" title="调整船体、桅帆、装备与配色"><i data-i="tune"></i><span>调整</span></button>
+    <button id="export" class="export" aria-label="导出 GLB" disabled><i data-i="download"></i><span>导出 GLB</span></button>
+  </nav>
+</header>
+<main>
+ <div id="bench">
+  <section class="stage" aria-label="三维预览">
+    <div id="framing"><div id="loadNet" hidden></div></div>
+    <button id="sailHoist" type="button" hidden>
+      <svg viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.65" aria-hidden="true">
+        <path d="M9 2v19M2 4h14M1.5 20h15"/>
+        <path d="M3 6h12q-1 5 1.5 11Q9 15 1.5 17 4 11 3 6Z" fill="currentColor" fill-opacity=".2"/>
+        <path class="haulArrow" d="M23 5v14m-4-4 4 4 4-4"/>
+      </svg>
+      <span>降帆</span>
+    </button>
+    <div class="plate">
+      <div class="name-line"><h2 id="title">帆船</h2><button type="button" id="about" data-pop="inspector" aria-expanded="false" aria-controls="inspector" aria-label="设计详情" title="查看装备与设计详情"><i data-i="info"></i></button></div>
+      <p id="spec"></p>
+      <div id="inspector" class="popup" hidden>
+        <strong id="measurements"></strong>
+        <div id="result" hidden><p id="why"></p></div>
+        <p id="quality"></p>
+        <p>拖动旋转 · 滚轮缩放 · 右键平移 · 双击复位 · H 隐藏界面</p>
+      </div>
+    </div>
+    <div id="wait" role="status">正在铺设船板…</div>
+  </section>
+  <section class="deck rail" aria-label="生成历史">
+    <h3 class="archiveTitle" title="保存在当前浏览器，最新生成的船排在前面">生成历史 <span id="shipCount"></span></h3>
+    <div id="lineup" aria-label="生成过的船只" role="group"></div>
+    <button id="shipAdjust" type="button" hidden title="局部调整" aria-label="局部调整" aria-controls="drawer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m4 20 1.1-5L16.6 3.5a1.8 1.8 0 0 1 2.5 0l1.4 1.4a1.8 1.8 0 0 1 0 2.5L9 18.9 4 20ZM14.5 5.6l3.9 3.9M13 20h7"/></svg>
+    </button>
+    <div class="batchActions">
+      <button id="openFleet" class="text" disabled title="并排对照当时同一批生成的三艘船"><i data-i="compare"></i>对照</button>
+      <button id="more" class="text" title="沿用描述，换个种子"><i data-i="shuffle"></i>换一批</button>
+    </div>
+  </section>
+  <section class="rail" id="sceneSwitch" aria-label="预览场景" hidden>
+    <h3 class="archiveTitle">预览场景</h3>
+    <div class="sceneGrid">
+      <button id="dock" type="button" aria-pressed="true" data-scene="dock"><img src="./scenes/shipyard.webp" alt="" draggable="false"><span>船坞</span></button>
+      <button type="button" aria-pressed="false" data-scene="calm"><img src="./scenes/calm.webp" alt="" draggable="false"><span>微风</span></button>
+      <button type="button" aria-pressed="false" data-scene="breeze"><img src="./scenes/breeze.webp" alt="" draggable="false"><span>晴海</span></button>
+      <button type="button" aria-pressed="false" data-scene="sunset"><img src="./scenes/sunset.webp" alt="" draggable="false"><span>夕照</span></button>
+      <button type="button" aria-pressed="false" data-scene="swell"><img src="./scenes/swell.webp" alt="" draggable="false"><span>风浪</span></button>
+      <button type="button" aria-pressed="false" data-scene="night" title="月夜" aria-label="月夜"><img src="./scenes/night.webp" alt="" draggable="false"><span>月夜</span></button>
+    </div>
+  </section>
+ </div>
+ <div id="studyPin" hidden><i></i><div><small></small><b></b><div id="pathNote" hidden></div><div id="signalPlot" hidden></div></div></div>
+ <section id="studyPanel" aria-label="在当前场景推演" hidden>
+   <div id="smallKey" class="signalKey" hidden></div>
+   <div class="studyNav">
+     <div class="routeMeta" title="方块表示输入，圆点表示隐藏节点，菱形表示输出。金色为正，青色为负。悬停查看数值。">
+       <strong id="routeTitle">进度回看</strong>
+       <button id="studyReplay" type="button" aria-label="回看全程" aria-pressed="false" title="按步骤回看设计记录和网格，回看速度与实际耗时无关">
+         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.3 7.4a7 7 0 1 1 0 5.2M3.3 3v4.4h4.4M10 6.3V10l2.5 1.7"/></svg><span>回看全程</span>
+       </button>
+       <span id="routeHint"></span><div><i></i>已定<i></i>当前</div>
+     </div>
+     <div id="studyStages" role="group" aria-label="工序进度"></div>
+     <button id="studyData" aria-pressed="false" aria-label="网络明细" title="展开节点读数和工序进度">
+       <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"><path d="M5.5 9 9 5M5.5 11l4 4M12 5l3 4M12 15l3-4M11 6v8"/><circle cx="4" cy="10" r="2.2"/><circle cx="11" cy="4" r="2"/><circle cx="11" cy="16" r="2"/><circle cx="16" cy="10" r="2.2"/></svg><span>明细</span>
+     </button>
+     <button id="studyClose" title="退出推演 Esc" aria-label="退出推演"><i data-i="x"></i></button>
+   </div>
+   <div class="studyCaption">
+     <strong id="studyField"></strong><div id="studyMetrics" role="group" aria-label="选择评分来源"></div><span id="studyNote"></span>
+     <div id="guideOptions"><button id="guideToggle" type="button" aria-pressed="false" aria-controls="pathNote" hidden>看一条路径</button><button id="studyEdges" type="button" aria-pressed="false" hidden></button></div>
+     <div class="studyTrack">
+       <button id="studyPrev" title="上一步 ←" aria-label="上一步"><i data-i="flowBack"></i></button>
+       <input type="range" id="studySeek" min="1" step="1" aria-label="选择进度">
+       <button id="studyNext" title="下一步 →" aria-label="下一步"><i data-i="flowForward"></i></button>
+       <output id="studyCount" for="studySeek"></output>
+     </div>
+   </div>
+   <div id="studyRows" role="group" aria-label="试装候选"></div>
+ </section>
+ <section id="dream" aria-label="生成帆船">
+    <div id="message" role="alert"></div>
+    <div id="ref" hidden>
+      <button id="enlarge" title="查看识别标注"><img id="overlay" alt="参考图与识别出的桅杆"></button>
+      <p id="recognition"></p><button id="noteButton" type="button" class="text" aria-pressed="false" hidden>记住此型</button><button id="flip" class="text" title="水平翻转">翻转</button><button id="remove" class="text" aria-label="移除参考图" title="移除参考图"><i data-i="x"></i></button>
+    </div>
+    <div id="refNote" hidden>
+      <i data-i="image"></i><span id="noteName"></span>
+      <button id="forgetNote" class="text" type="button" aria-label="删除本机参考" title="删除这份本机参考"><i data-i="x"></i></button>
+    </div>
+    <button type="button" id="briefMore" aria-label="添加参考图" title="添加参考图" aria-controls="photo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+    </button>
+    <div class="entry">
+      <textarea id="prompt" rows="1" maxlength="560" aria-label="船只描述" placeholder="描述你想要的船，或添加参考图…"></textarea>
+      <button id="clear" aria-label="清空描述" title="清空描述"><i data-i="x"></i></button>
+    </div>
+    <div class="row actions">
+      <label id="drop" tabindex="0" role="button" class="quiet" title="上传、拖入或粘贴船只侧视图">
+        <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+        <i data-i="image"></i><span>参考图</span>
+      </label>
+      <div class="suggestions">
+        <button id="showExamples" class="quiet" data-pop="samples" aria-expanded="false" aria-controls="samples"><i data-i="book"></i>示例</button>
+        <div id="samples" class="popup" hidden>
+          <div class="chips" id="examples"></div>
+          <button id="sample" class="text"><i data-i="image"></i>试用侧视图</button>
+        </div>
+      </div>
+      <button id="options" class="quiet" data-tab="settings" aria-controls="settings" aria-expanded="false"><i data-i="gear"></i>设置</button>
+      <button id="simpleReturn" class="quiet" hidden>简洁模式</button>
+      <button id="random" class="quiet" title="随机换个主题并生成" aria-label="随机生成"><i data-i="dice"></i></button>
+      <button id="go" class="gold" title="按描述生成"><span>生成</span></button>
+    </div>
+ </section>
+ <aside id="drawer" aria-label="编辑面板" hidden>
+   <div class="row drawerHeading">
+     <h3 id="panelTitle" tabindex="-1">局部调整</h3>
+     <div id="shipTools" hidden>
+       <button id="shipMore" type="button" data-pop="shipMenu" aria-controls="shipMenu" aria-expanded="false" aria-label="更多船只操作" title="更多船只操作">
+         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>
+       </button>
+       <div id="shipMenu" role="group" aria-label="更多船只操作" class="popup" hidden>
+         <button type="button" data-ship="sight-design"><i data-i="flow"></i>设计推演</button>
+         <button type="button" data-ship="editor"><i data-i="tune"></i>完整编辑器</button>
+       </div>
+     </div>
+     <button data-tab="dream" title="收起面板" aria-label="收起面板"><i data-i="x"></i></button>
+   </div>
+   <form id="shipAsk" hidden>
+     <div class="askEntry">
+       <i data-i="star"></i>
+       <input id="editPrompt" type="text" maxlength="220" autocomplete="off" aria-label="描述要修改的部分" placeholder="描述修改，如改成三桅">
+       <button type="submit" id="editApply" disabled>应用</button>
+     </div>
+     <div id="editResponse" hidden>
+       <span id="editStatus" role="status" aria-live="polite"></span>
+       <button type="button" id="editUndo" class="text" hidden>撤销</button>
+     </div>
+   </form>
+   <div id="shipParts" role="group" aria-label="调整部位" hidden>
+     <button type="button" data-part="hull">船体</button>
+     <button type="button" data-part="rig">桅帆</button>
+     <button type="button" data-part="deck">甲板</button>
+     <button type="button" data-part="paint">配色</button>
+   </div>
+   <div id="sidebar">
+     <section id="settings" hidden>
+       <label class="expand"><input type="checkbox" id="autoProcess" checked>生成时自动展开过程</label>
+       <label class="expand"><input type="checkbox" id="wide">扩大造型变化</label>
+       <p class="hint">允许桅数、帆层和船楼比例有更大变化。</p>
+       <div class="row label"><h4>锁定当前部件</h4><button class="text minor" id="unlock">解除全部</button></div>
+       <div id="locks"></div>
+       <div class="model">
+         <label>随机种子<input id="seed" type="number" min="0" max="4294967295" value="2026" step="1"></label>
+       </div>
+       <input type="hidden" id="source" value="hf2">
+       <template id="legacyInference">
+         <div class="model">
+           <label>推理方式<select id="source"><option value="light">本机轻量模型</option><option value="folder">Qwen 3.5 · 选择目录</option><option value="hf">Qwen 3.5 · 在线取权重</option><option value="mirror">Qwen 3.5 · 镜像</option></select></label>
+         </div>
+         <label id="siteFolder" class="link" hidden><i data-i="folder"></i><span>选择本机权重目录</span><input id="folder" type="file" webkitdirectory multiple hidden></label>
+         <p id="disclosure"></p>
+       </template>
+     </section>
+     <section id="detail" hidden>
+       <div class="row label"><span id="inspected"></span><button id="revert" class="text minor">还原此案</button></div>
+       <div id="controls"></div>
+     </section>
+   </div>
+   <div id="shipFooter" hidden>
+     <button type="button" id="shipExport" title="下载当前版本的 GLB">导出 GLB</button>
+     <button type="button" id="shipOnline" title="在新标签页中用 Nova Editor 打开当前船只" aria-label="在线编辑">在线编辑<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7"><path d="M5 15 15 5M5 5h10v10"/></svg></button>
+     <button type="button" id="shipDone" class="gold">完成</button>
+   </div>
+ </aside>
+</main>
+<dialog id="fleet" aria-label="同步三维对照">
+  <div class="row fleetHead"><h2 id="fleetTitle">三船对照</h2>
+   <div class="fleetMode">
+     <label><input id="toScale" type="checkbox"> 同一比例</label>
+     <label><input id="clay" type="checkbox"> 白模</label>
+     <button id="fleetExport" class="gold" disabled title="导出三个 GLB 到一个 ZIP 压缩包">打包 3 艘</button>
+     <button id="fleetClose" aria-label="关闭对照"><i data-i="x"></i></button>
+   </div>
+  </div>
+  <div class="fleetAngles">
+    <button data-fleet-angle="hero" class="on">全貌</button>
+    <button data-fleet-angle="side">侧面</button>
+    <button data-fleet-angle="front">正面</button>
+    <button data-fleet-angle="back">背面</button>
+    <button data-fleet-angle="quarter">45°</button>
+    <button data-fleet-angle="deck">甲板</button>
+    <button data-fleet-angle="detail">装备特写</button>
+  </div>
+  <div id="fleetArea"></div>
+  <p id="fleetStatus" role="status"></p>
+</dialog>
+<dialog id="dialog"><button id="close" aria-label="关闭"><i data-i="x"></i></button><h3>图像测量</h3>
+  <img id="refbig" alt="桅位、甲板和船底的测量线"><p>青线为测得的桅杆，金线为甲板和船底轮廓。船宽和看不见的结构由模型推断，可在「局部调整」修改。</p>
+</dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

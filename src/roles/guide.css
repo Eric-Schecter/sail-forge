@@ -1,0 +1,156 @@
+/* The diagram reads left to right. Shape and sign both survive in
+   monochrome. The WebGPU pass alone draws the actual network. */
+:is(.signalKey,#pathNote,#pathLabels){--gold:#ffd183;--ice:#72f0ed;--ink:#d9e9f1}
+:is(.signalKey,#pathNote,#pathLabels) .pos{color:var(--gold)}
+:is(.signalKey,#pathNote,#pathLabels) .neg{color:var(--ice)}
+:is(.signalKey,#pathNote,#pathLabels) i:is(.sq,.di,.ci){display:inline-block;width:8px;height:8px;background:currentColor;flex:0 0 auto}
+:is(.signalKey,#pathNote,#pathLabels) i.ci{border-radius:50%}
+:is(.signalKey,#pathNote,#pathLabels) i.di{transform:rotate(45deg);margin-inline:1px}
+.signalKey,.stepsKey,.effectKey,#guideOptions,.pathLabel{display:flex;align-items:center}
+.signalKey{white-space:nowrap;pointer-events:auto;justify-content:center;gap:14px;min-width:0;font-size:13px;color:#d9e9f3}
+.stepsKey,.effectKey{gap:8px}
+.stepsKey>em{font-size:15px;font-style:normal;color:#85a8bb}
+.longKey{font:inherit}
+.effectKey{gap:14px;border-left:1px solid #97b2c659;padding-left:14px;font-weight:550}
+.moreKey{color:#afc5d1;font-size:12px}
+#topKey{margin:0 12px;flex:1 1 auto;container-type:inline-size}
+#topKey .stepsKey{padding-left:0}
+#smallKey{display:none}
+#topKey[hidden],#smallKey[hidden],body.clean :is(.signalKey,#pathLabels),body:not(.studying) #pathLabels,body.studyDetails #pathLabels,#guideToggle[hidden],#pathNote[hidden],#guideOptions:not(:has(button:not([hidden]))){display:none}
+@container (max-width:543px){#topKey .moreKey{display:none}}
+@container (max-width:394px){#topKey :is(.stepsKey,.effectKey){font-size:11px;gap:4px}}
+body:has(#sceneSwitch [data-scene]:not(#dock)[aria-pressed=true]) #topKey{color:#fcffff;text-shadow:0 1px 3px #011827,0 0 7px #021a2f;filter:drop-shadow(0 0 2px #061429)}
+#guideOptions{gap:5px;margin-left:auto;flex:none}
+#studyPanel #guideToggle{font-size:12px;line-height:1.4;text-wrap:nowrap;color:#acffef;border:1px solid #7ce6db70;background:#19444a99;padding:4px 9px}
+#studyPanel #guideToggle:hover{background:#205b64}
+body:not(.studyDetails) #studyPanel #guideToggle{display:none}
+body:not(.studyDetails) #guideOptions:has(#studyEdges[hidden]){display:none}
+body:not(.studyDetails) #studyPin.guided>div:has(#pathNote){box-sizing:border-box;width:214px;max-width:214px;display:grid;gap:4px;padding:12px 14px;background:linear-gradient(145deg,#132e40f7,#091f2ff5);border-color:#b4d9ea47;box-shadow:0 4px 16px #01111b24}
+#studyPin.guided b{font-size:16px;line-height:1.4}
+#studyPin.guided small{letter-spacing:0;font-size:12px;color:#bbd1df}
+#pathNote{margin-top:4px;padding-top:8px;border-top:1px solid #bddeed2e;color:var(--ink);font-size:13px;line-height:1.6;font-variant-numeric:tabular-nums}
+#pathNote p{margin:0}
+#pathNote strong{font-weight:600;white-space:nowrap}
+#pathNote .pathAction{pointer-events:auto;color:#96f3ea;font-size:12px;font-weight:550;line-height:1.5;padding:4px 0 0;margin:2px 0 -1px;background:none;border:0;cursor:pointer}
+#pathNote .pathAction:after{content:' →'}
+#pathNote .pathAction:hover{color:white;text-decoration:underline}
+#pathNote .calcTitle,#pathNote .whatTitle{color:#b2cedc;font-size:12px;margin-bottom:4px}
+#pathNote .fold{font-size:11px;color:#bbd2e2}
+.calcRow,.guideCompare{display:flex;align-items:center;gap:7px;line-height:1.64}
+.calcRow i{width:8px}
+.calcRow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.calcRow strong{margin-left:auto}
+#pathNote .lead{display:block;margin-bottom:1px}
+#pathNote .briefGuide{display:none}
+#pathNote .sumNote{font-size:11px;color:#bcd0df;padding:3px 0 0;border-top:1px solid #bddeed2e;margin-top:4px}
+#pathNote .outExplanation{display:flex;align-items:center;gap:6px}
+#pathNote .outExplanation strong{margin-left:auto}
+.calcRow strong,.guideCompare strong{font:13px var(--mono);font-weight:500}
+.calcRow.ci{padding-top:2px}
+.calcRow.other{font-size:12px;color:#aec5d1}
+#pathNote .outExplanation{padding:2px 0 3px}
+.whatIf{margin-top:6px;border-top:1px solid #bddeed2e;padding-top:8px}
+.guideCompare{font-size:12px;gap:8px}
+.guideCompare .meter{flex:1;height:5px;border-radius:3px;background:#dff6ff1a;overflow:hidden}
+.guideCompare i{height:100%;background:#bcdded}
+.guideCompare.present i{background:#95d9cb}
+#pathLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4}
+.pathLabel{position:absolute;top:0;left:0;border:1px solid #aacede59;background:#0a1e2ff2;color:#eef8fd;box-shadow:0 2px 6px #04122142;border-radius:5px;font-size:12px;font-weight:500;white-space:nowrap;line-height:1.36;gap:6px;padding:4px 7px}
+#pathLabels .pathLabel i{width:6px;height:6px;color:#bdd5df}
+.pathLabel[data-inspect]{pointer-events:auto;cursor:help}
+.pathLabel[data-inspect="track"]{cursor:pointer}
+.pathLabel[data-inspect]:hover{border-color:#8cc8ce}
+#pathNote [title]{pointer-events:auto}
+#pathNote .delta{font-size:11px;line-height:1.6;margin-top:3px;color:#c8e0ed}
+@media (max-width:905px),(max-height:590px){#pathNote .delta{display:none}}
+.pathLabel span{font:12px var(--mono)}
+#spatialTip{white-space:normal;width:max-content;max-width:min(340px,calc(100% - 16px))}
+@media(max-width:1240px),(max-height:750px){
+ body:not(.studyDetails) #studyPin.guided>div:has(#pathNote){width:182px;max-width:182px;padding:9px 10px;gap:2px}
+ #pathNote{font-size:12px;padding-top:6px}
+ #studyPin.guided small,.calcRow.other,#pathNote .calcTitle,#pathNote .whatTitle{font-size:11px}
+ .calcRow strong,.guideCompare strong{font-size:12px}
+ #studyPin.guided b{font-size:14px}
+ .calcRow,.guideCompare{line-height:1.45;gap:5px}
+}
+@media(max-width:1110px){
+ #topKey{display:none}
+ body.studying:not(.clean) #smallKey:not([hidden]){display:flex;width:100%;height:29px;border-bottom:1px solid #bcdcef24;padding-bottom:4px;margin-bottom:4px}
+ #studyPanel .studyCaption #studyNote{display:none}
+}
+@media(max-width:905px){
+ body:not(.studyDetails) #studyPin.guided>div:has(#pathNote){max-width:152px;width:152px;padding:7px 8px}
+ #pathNote,#pathNote .pathAction{font-size:11px;line-height:1.45}
+ #studyPin.guided small,#pathNote .whatTitle,.calcRow.other,.guideCompare{font-size:10px}
+ #studyPin.guided b{font-size:12px}
+ #studyPanel #smallKey{font-size:12px}
+ #studyPin.guided small{font-size:10px}
+ .calcRow strong,.guideCompare strong{font-size:11px}
+ .pathLabel{font-size:11px;padding:3px 5px;gap:5px}
+}
+@media(max-width:640px){
+ #studyPanel #smallKey{font-size:11px;height:24px;gap:7px;padding-bottom:3px;margin-bottom:2px}
+ #smallKey .moreKey{display:none}
+ .stepsKey,.effectKey{gap:4px}
+ .stepsKey>em{font-size:12px}
+ .effectKey{padding-left:6px;gap:6px}
+ .signalKey i:is(.sq,.ci,.di){width:6px;height:6px}
+ #studyPanel #guideOptions{position:static;order:2}
+ #studyPanel #guideOptions #studyEdges{position:static;height:22px;padding:2px 5px;font-size:10px}
+ #studyPanel #guideToggle{padding:2px 4px;font-size:10px}
+ #studyPanel #studyMetrics{gap:0}
+ #studyPanel #studyMetrics button{font-size:10px;padding:3px 4px}
+ #studyPanel #studyField{font-size:11px}
+ #studyPanel .studyCaption{column-gap:3px}
+ body:not(.studyDetails) #studyPin.guided>div:has(#pathNote){max-width:137px;width:137px;padding:6px 7px}
+ #pathNote{padding-top:4px;margin-top:1px}
+ #pathNote .lead,#pathNote .fold{display:none}
+ .pathLabel{font-size:10px;padding:2px 4px;gap:3px}
+ .pathLabel span{font-size:10px}
+}
+@media(max-height:540px) and (min-width:510px){
+ body.studying:not(.clean) #smallKey:not([hidden]){height:21px;margin:0;padding-bottom:2px;font-size:11px}
+ #studyPin.guided #pathNote .lead,#studyPin.guided #pathNote .calcTitle,#studyPin.guided #pathNote .fold{display:none}
+ body:not(.studyDetails) #studyPin.guided>div:has(#pathNote){width:144px;max-width:144px;padding:5px 6px}
+ .whatIf{margin-top:3px;padding-top:3px}
+ .calcRow,.guideCompare{line-height:1.3}
+}
+@media (max-height:540px),(min-width:761px) and (max-width:900px){
+ #pathNote .sumNote,#pathNote .fold,#pathNote .calcTitle,#pathNote .lead{display:none}
+ #pathNote .whatTitle{font-size:10px}
+ #pathNote .outExplanation{display:block}
+ #pathNote .outExplanation>i{display:none}
+ #pathNote .outExplanation>span{margin-right:3px}
+ #pathNote .calcRow{line-height:1.32}
+}
+@media(max-height:490px) and (min-width:510px){
+ #pathNote .calcRow.other,#pathNote .whatTitle,#pathNote .outExplanation>span{display:none}
+ #pathNote .outExplanation:before{content:'结构分 '}
+}
+@media(max-width:509px),(max-width:760px) and (min-height:576px){
+ #smallKey .longKey{display:none}
+ body:has(#studyPin.guided:not([hidden])) .plate{visibility:hidden}
+ body:not(.studyDetails) #studyPin.guided>div:has(#pathNote){
+   display:grid;grid-template-columns:minmax(0,1.24fr) minmax(0,1fr) auto;grid-template-rows:repeat(2,1fr);align-items:center;
+   width:calc(100vw - 24px);max-width:none;gap:1px 6px;height:46px;padding:5px 9px
+ }
+ #studyPin.guided small,#studyPin.guided b{grid-column:1;line-height:1.15}
+ #studyPin.guided b{font-size:12px}
+ #studyPin.guided #pathNote{display:contents}
+ #studyPin.guided #pathNote>:not(.briefGuide,.pathAction){display:none}
+ #pathNote .briefGuide{grid-row:1 / span 2;grid-column:2;display:grid;min-width:0;font-size:10px;color:#c1d7e2;line-height:1.45}
+ #pathNote .briefGuide strong{font-size:11px;font-weight:550}
+ #pathNote .pathAction{grid-row:1 / span 2;grid-column:3;align-self:stretch;margin:0;padding:0 6px;font-size:11px;
+   background:#213e51;border:1px solid #52adad73;border-radius:6px}
+ #pathNote .pathAction:after{content:none}
+ #smallKey .effectKey{gap:8px;padding-left:8px}
+ #smallKey .moreKey{display:block;font-size:10px}
+ #studyPanel #smallKey{padding:0 0 3px;gap:9px}
+ #studyPanel:has(#studyMetrics button:nth-of-type(5)) .studyCaption #studyField{font-size:10px}
+}
+@media(max-width:385px){
+ #smallKey .moreKey{display:none}
+ #studyPanel #smallKey{gap:12px}
+ #studyPin.guided #pathNote .briefGuide strong{font-size:10px}
+ #studyPin.guided #pathNote .pathAction{padding:0 4px}
+}

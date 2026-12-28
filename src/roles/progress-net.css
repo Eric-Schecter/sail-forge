@@ -1,0 +1,145 @@
+/* The route is a field index laid out like a network. The separate
+   anchored plot reads actual signed activations from the structure model. */
+#studyPanel{
+ width:min(1000px,calc(100% - 52px));padding:8px 17px 13px;--current:#7cf1eb;
+ background:linear-gradient(130deg,#122b3cf7,#0c2030f7 57%,#0b1d2cf7)
+}
+.studyNav{gap:10px;padding:0 0 8px;align-items:center}
+.routeMeta{
+ flex:0 0 110px;display:grid;align-content:center;gap:5px;
+ color:#bcd3de;font-size:12px;min-height:68px;border-right:1px solid #b0d6e129
+}
+.routeMeta strong{color:var(--fg);font-size:14px;font-weight:550;letter-spacing:.075em}
+.studyLive #studyReplay,body:not(.studyLive) #routeTitle{display:none}
+#studyPanel #studyReplay{
+ display:inline-flex;align-items:center;justify-content:center;gap:5px;justify-self:start;
+ color:var(--a);font-weight:550;padding:3px 6px;border:1px solid #efbf7347;border-radius:7px
+}
+.studyLive #studyPanel #studyReplay{display:none}
+#studyPanel #studyReplay:hover{background:#eab76d16;border-color:#eab76d88}
+#studyPanel #studyReplay[aria-pressed=true]{color:var(--current);border-color:#67ebe36e}
+#studyReplay svg{width:15px;height:15px}
+.routeMeta>div{display:flex;align-items:center;color:#c4d6de;gap:5px;font-size:11px}
+.routeMeta i{background:var(--a);width:6px;height:6px;border-radius:50%}
+.routeMeta i+i{margin-left:7px;background:var(--current);box-shadow:0 0 7px #43eee095}
+#routeHint{font-variant-numeric:tabular-nums;white-space:nowrap}
+#studyStages{position:relative;display:block;flex:1;min-width:0;height:auto}
+#studyStages svg.routeGraph{display:block;width:100%;height:71px;overflow:visible}
+#loadNet .unit{stroke:none;fill:#78e9dd}
+#loadNet .unit.done{fill:#78e9dd}
+.unit{fill:#19384a;stroke:#6590a5;stroke-width:1.1px}
+.unit.done{fill:#efbb70;stroke:#ffe0a3}
+.unit.now{fill:#c3ffff;stroke:#63efe8;stroke-width:1.8px}
+.routeHit{fill:transparent}
+.routeHit.enabled{cursor:pointer}
+.routeHit.enabled:hover{stroke:#e4ffff;stroke-width:1;fill:#cbffff18}
+.routeLabels{display:flex;gap:0;align-items:center;justify-content:space-around}
+#studyStages .routeLabels button{
+ flex:1 1 0;min-width:0;border:0;padding:2px 0 3px;color:#94afbe;
+ border-radius:5px;line-height:1.2;letter-spacing:.04em;font-size:12px;opacity:1
+}
+#studyStages .routeLabels .now{color:var(--current);background:transparent;font-weight:650}
+#studyStages .routeLabels .done{color:var(--a)}
+#studyStages .routeLabels button:not(:disabled):hover{color:white;background:#81ddff12}
+#studyPanel #studyClose{margin-left:-5px;align-self:flex-start;margin-top:3px}
+.routeTip{
+ position:absolute;pointer-events:none;white-space:nowrap;transform:translate(-50%,-100%);
+ padding:5px 10px;background:#071724;color:#f4f6ed;border-radius:7px;border:1px solid #6f9eae99;
+ font-size:12px;box-shadow:0 4px 12px #071a255c;z-index:3
+}
+.studyCaption{height:43px;gap:8px}
+.studyCaption .studyTrack{flex:0 1 281px;margin-left:12px;border-left:1px solid #b9d7e119;padding-left:9px}
+.studyCaption .studyTrack input{height:17px;accent-color:#7de0d8}
+.studyCaption #studyCount{min-width:65px}
+.studyLive .studyCaption .studyTrack{flex:none}
+.studyLive #studyCount{white-space:nowrap}
+#studyPin>div:has(#signalPlot:not([hidden])){max-width:244px}
+#signalPlot{margin-top:5px;width:216px;border-top:1px solid #d0e5f12b;padding-top:7px;cursor:crosshair;pointer-events:auto}
+#signalPlot .signalMeta{display:flex;align-items:center;justify-content:space-between;color:#c2d6e1;font-size:11px;letter-spacing:.035em}
+#signalPlot svg{width:100%;height:auto;margin:3px auto}
+#signalPlot output{display:block;font-size:10.5px;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:.045em;text-align:center;color:#b2c8d5}
+#signalPlot output span:first-child{color:#ffc778}
+#signalPlot output span+span{color:#66e0e1}
+#loadNet{
+ position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(550px,96%);
+ padding:16px 22px 12px;color:#d4ebf2;background:linear-gradient(117deg,#153042ed,#0b1c2af5);
+ border:1px solid #c4e1fa38;backdrop-filter:blur(14px);border-radius:18px;box-shadow:0 15px 40px #04131f3d
+}
+#loadNet>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#loadNet>div:last-child{font-size:12px;color:#abc3d0;text-align:center}
+#loadNet strong{font-size:15px;color:#f7d194;font-weight:550}
+#loadNet svg{width:100%;height:auto;max-height:24vh;margin:7px auto}
+#loadNet text{font-size:15px;fill:#d4e4ec}
+#loadNet .loadValue,#loadNet output{font:15px var(--mono);fill:#c4e9eb;color:#c4e9eb}
+.clean #loadNet{display:none}
+@media(max-width:850px),(max-height:540px){
+ #loadNet{padding:9px 12px 8px}
+ #loadNet strong,#loadNet output{font-size:12px}
+ #loadNet>div:last-child{font-size:10px}
+ #loadNet svg{margin-block:2px}
+}
+@media(max-width:1160px), (max-height:715px){
+ #studyPanel{width:min(965px,calc(100% - 30px));padding:6px 12px 10px}
+ #studyStages svg.routeGraph{height:59px}
+ .routeMeta{flex-basis:103px}
+ .studyNav{padding-bottom:6px}
+ .studyCaption{height:39px}
+ .studyCaption .studyTrack{flex:0 1 240px;margin-left:4px;padding-left:4px}
+ #signalPlot{width:174px}
+ #studyPin>div:has(#signalPlot:not([hidden])){max-width:202px}
+}
+@media(max-width:1030px), (max-height:590px){
+ #signalPlot{display:none}
+ #studyPin>div:has(#signalPlot:not([hidden])){max-width:164px}
+ #studyPin>div{padding:6px 9px}
+ .routeMeta{min-height:0;flex:0 0 auto;border-right:0}
+ .studyLive .routeMeta,.routeMeta>:not(#studyReplay),#studyReplay span{display:none}
+ #studyPanel #studyReplay{padding:4px;border:0}
+ #studyReplay svg{width:17px;height:17px}
+ .studyLive #studyCount[data-ship]::before{content:attr(data-ship) " · "}
+ #studyPanel .studyNav{gap:6px;flex-wrap:nowrap}
+ .studyCaption .studyTrack{flex:0 1 196px}
+ #studyMetrics:not(:empty)~#studyNote{display:none}
+ #studyMetrics:not(:empty)~.studyTrack{margin-left:auto}
+}
+@media(max-width:760px){
+ #studyPanel{width:calc(100% - 20px);padding:5px 10px 10px}
+ #studyStages .routeLabels button{font-size:11px;letter-spacing:0}
+ .routeGraph .unit{stroke-width:.8}
+ .studyCaption .studyTrack{flex:0 1 169px;margin-left:auto;order:0;padding-left:3px}
+ .studyCaption #studyCount{min-width:50px;font-size:11px}
+ .studyCaption{height:35px;gap:4px}
+ #studyMetrics button{padding-inline:4px}
+ #studyPanel button:is(#studyPrev,#studyNext,#studyClose){padding:4px}
+ #studyPanel .studyNav{padding-bottom:5px}
+ #studyField{font-size:12px}
+}
+@media(max-width:620px){
+ #studyPanel{padding:5px 8px 8px}
+ #studyStages .routeLabels button{font-size:10px}
+ #studyStages svg.routeGraph{height:54px}
+ #studyPanel #studyClose{margin-left:-4px;margin-right:-4px}
+ .studyCaption{height:auto;min-height:31px;padding:4px 0;flex-wrap:wrap;row-gap:1px}
+ .studyCaption #studyNote{margin-left:auto;max-width:48%}
+ .studyCaption .studyTrack{order:3;flex:1 0 100%;border:0;padding:0}
+ .studyLive #studyPanel .studyTrack{flex:none}
+ #studyMetrics{margin-left:auto}
+ .studyCaption #studyCount{min-width:66px}
+ .studyLive .studyCaption #studyCount{min-width:0}
+ .routeTip{max-width:calc(100vw - 44px);overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:359px){
+ #studyStages .routeLabels button{font-size:9px}
+ #studyPanel{padding-inline:6px;width:calc(100% - 12px)}
+}
+@media(max-height:540px) and (min-width:510px){
+ #studyPanel{padding:1px 7px 5px}
+ #studyStages svg.routeGraph{height:45px}
+ #studyStages .routeLabels button{font-size:10px;padding:0 0 2px}
+ #studyPanel .studyNav{padding-bottom:3px}
+ .studyCaption{height:27px;min-height:27px;flex-wrap:nowrap}
+ .studyCaption .studyTrack{flex:0 1 174px}
+ #studyNote{display:none}
+ #studyMetrics button{padding-inline:4px}
+ .studyCaption #studyMetrics{margin-left:4px}
+}
