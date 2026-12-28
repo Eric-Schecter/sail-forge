@@ -1,7 +1,6 @@
 import {shipHistory} from './ship-history.js'
 import {openEditor} from './online.js'
-import {refitContext,verifiedLayout} from './refit-layout.js'
-import {revise} from './refit.js'
+import {verifiedLayout} from './refit-layout.js'
 import {makeLog} from './trace-data.js'
 import {processPlayer} from './process.js'
 import {sceneStudy} from './scene-study.js'
@@ -27,7 +26,6 @@ import {preview} from './preview.js'
 import {display,bind} from './controls.js'
 import {bindPartSelection} from './part-select.js'
 import {partStrip} from './part-strip.js'
-import {sign} from './part-drawings.js'
 const $=id=>document.getElementById(id)
 const $$=q=>[...document.querySelectorAll(q)]
 const query=new URLSearchParams(location.search)
@@ -195,7 +193,7 @@ const study=nova&&sceneStudy({nova,view,fail:showError,yardMode,edit:(p,resume)=
   update(p,{preserve:'orbit',resume})
 }})
 const compact=()=>document.body.classList.contains('compact')
-let editing=null,lastRevision,strip
+let editing=null,strip
 // Attachments belong to the next request. Adjustments belong to the
 // selected ship and must leave that request (including its image) intact.
 function simpleFallback(on){
@@ -203,24 +201,11 @@ function simpleFallback(on){
   for(const key of ['sight','compact'])document.body.classList.toggle(key,on)
   $('simpleReturn').hidden=on
 }
-const editHint=$('editPrompt')?.placeholder
 function editSession(){return {start:current,layout:placement,dirty,failed:false,inline:true}}
-function textDraft(){
-  if(!shown||running||working||editing)return
-  strip.hide()
-  editing=editSession()
-  $('shipAsk').hidden=false
-  $('editPrompt').value='';$('editPrompt').placeholder=editHint
-  editMessage();refresh()
-  $('editPrompt').focus({preventScroll:true})
-}
 function selectPart(p,hit,sliding){
   if(!shown||running||editing?.failed)return
   // Merely inspecting a part never creates an edit or a history item.
   editing??=editSession()
-  editing.part=hit
-  editing.last=null
-  editMessage()
   update(p,{redraw:false,preserve:true,sliding})
 }
 if(live){
@@ -248,28 +233,10 @@ if(live){
     if(!editing&&(!compact()||study?.active&&view.study?.stage!=='ship'))return
     return shown
   },(hit,x,y,bounds)=>{
-    if(editing)editing.part=hit
     strip.open(hit,x,y,bounds)
   },showError)
-  $('partActions').prepend($('shipAsk'))
-  $('shipRefit').onclick=textDraft
   $('shipDelete').onclick=askDelete
   $('shipExport').onclick=()=>$('export').click()
-  $('editPrompt').oninput=editButtons
-  let composing=false
-  $('editPrompt').oncompositionstart=()=>{composing=true}
-  $('editPrompt').oncompositionend=()=>{composing=false}
-  $('shipAsk').onsubmit=ev=>{
-    ev.preventDefault()
-    if(!composing)applyRevision()
-  }
-  $('editUndo').onclick=async()=>{
-    if(!editing?.last||working||running)return
-    const last=editing.last
-    editing.last=null;editMessage()
-    await update(last.p,{layout:last.layout??null,preserve:'orbit'})
-    if(editing&&!editing.failed)editMessage('已撤销上次文字修改')
-  }
   $('shipOnline').onclick=async()=>{
     if(!shown||running||working||editing)return
     const ship=shown
@@ -280,62 +247,9 @@ if(live){
     }catch(e){showError(e)}
     finally{running=false;refresh()}
   }
-  for(const [id,glyph,label] of [['editApply','apply','应用'],['editUndo','undo','撤销']]){
-    const el=$(id);el.title=label;el.setAttribute('aria-label',label);el.innerHTML=sign(glyph)
-  }
-}
-function editMessage(text='',error=false,undo=false){
-  const status=$('editResponse')
-  status.hidden=!text
-  status.toggleAttribute('data-error',error)
-  $('editStatus').textContent=text
-  $('editUndo').hidden=!undo
-}
-function editButtons(){
-  $('editPrompt').disabled=running
-  $('editApply').disabled=running||working||editing?.failed||!$('editPrompt').value.trim()
-  $('editUndo').disabled=running||working
-}
-async function applyRevision(){
-  const text=$('editPrompt').value.trim()
-  if(!editing||!text||working||running||editing.failed)return
-  const source=glm?'light':$('source').value
-  if(source==='folder'&&!folderReady())return editMessage('请先在完整编辑器中选择本机权重目录。',true)
-  const session=editing
-  const before={p:current,layout:placement}
-  const context=refitContext(shown)
-  const start=performance.now()
-  lastRevision=null
-  running=true;refresh();closePopup()
-  editMessage('核对调整范围…')
-  try{
-    const result=await revise(shown.plan,text,{source,keepClear:context.keepClear,
-      report:label=>editMessage(label.replace('读取设计要求','读取修改要求'))})
-    if(session!==editing||before.p!==current)return
-    lastRevision={...result.log,keys:result.keys}
-    if(!result.changes.length){
-      editMessage(result.message,false,!!session.last)
-      return
-    }
-    editMessage('更新三维预览…')
-    const layout=result.layoutNeeded?context.layout:placement
-    await update(result.plan,{layout:layout??null,preserve:'orbit'})
-    if(session.failed){
-      await update(before.p,{layout:before.layout??null,preserve:'orbit'})
-      throw Error('无法完成这次建模，请调整描述后重试。')
-    }
-    session.last=before
-    lastRevision.elapsed=performance.now()-start
-    $('editPrompt').value=''
-    $('editPrompt').placeholder='继续描述修改…'
-    const label=result.log.engine==='指定参数'?'':result.log.engine+' · '
-    editMessage(label+result.message,false,true)
-  }catch(e){editMessage(e.message,true,!!session.last)}
-  finally{running=false;refresh()}
 }
 function resetEdit(){
   if(!editing||running)return
-  editing.last=null;editMessage()
   return update(editing.start,{manual:editing.dirty,preserve:editing.inline,layout:editing.layout??null})
 }
 async function finishEdit(action){
@@ -361,7 +275,6 @@ async function finishEdit(action){
       if(!saved)$('message').textContent='浏览器无法保存历史，调整后的副本仅在此页保留。请导出 GLB。'
     }else if(action!=='cancel'&&current!==editing.start)remember(editing.start,editing.layout??null)
     editing=null
-    $('shipAsk').hidden=true
     strip.sync(false);controls()
     if(study)await study.open(shown,dirty?null:bank[selected]?.log,finalView)
     else simpleFallback(true)
@@ -404,7 +317,6 @@ function refresh(){
   $('go').disabled=$('more').disabled=$('random').disabled=running||inline
   $('briefMore').disabled=running
   $('noteButton').disabled=$('forgetNote').disabled=$('remove').disabled=$('flip').disabled=running
-  if(editing)editButtons()
   for(const el of $$('.shipActions,#shipMenu button'))el.disabled=running||working||inline
   $('simpleReturn').disabled=running
   for(const el of $$('[data-lock]'))el.disabled=running
@@ -499,7 +411,6 @@ async function drain(){
 }
 bind($('controls'),()=>current,(p,old,key)=>{
   if(!editing)remember(old||current)
-  else{editing.last=null;editMessage()}
   update(p,{redraw:false,preserve:!['length','beam','rig.masts'].includes(key)})
 })
 function useBatch(ships){
@@ -580,7 +491,7 @@ function openShipMenu(button,entry){
   opener=button;actionEntry=entry
   const menu=$('shipMenu')
   const selectedCard=button.parentElement.querySelector('.card').classList.contains('on')
-  for(const id of ['shipRefit','shipOnline','shipExport'])$(id).hidden=!selectedCard
+  for(const id of ['shipOnline','shipExport'])$(id).hidden=!selectedCard
   menu.hidden=false
   const rect=button.parentElement.getBoundingClientRect()
   const w=menu.offsetWidth,h=menu.offsetHeight
@@ -692,14 +603,18 @@ document.addEventListener('focusin',ev=>{
 })
 function fitBrief(){
   const field=$('prompt')
+  $('clear').hidden=!field.value
+  if(compact())return
   field.style.height='auto'
   field.style.height=field.scrollHeight+'px'
-  $('clear').hidden=!field.value
 }
 let priorWidth=0
 new ResizeObserver(([entry])=>{
   if(entry.contentRect.width!==priorWidth){priorWidth=entry.contentRect.width;fitBrief()}
 }).observe($('prompt'))
+$('prompt').onblur=()=>{
+  if(compact())$('prompt').scrollTop=0
+}
 $('prompt').onkeydown=ev=>{
   if(ev.key==='Enter'&&!ev.isComposing&&ev.keyCode!==229&&!ev.shiftKey&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){
     ev.preventDefault();$('go').click()
@@ -1242,7 +1157,7 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
     }
     // Launch only the committed ship, once for the complete batch. A
     // direct time-lapse URL will signal its own completion on the last frame.
-    if(creating&&open&&shown.plan.hullMix)await pose('hero')
+    if(creating&&open&&shown.plan.hullMix&&!construction.length)await pose('hero')
     if(creating&&!(initial&&yardEntry))await setScene(waterScene,true)
     if(reviewing)$('why').textContent+=' 这是已保存的设计。再次生成会使用设置中选定的模型。'
     const seconds=(derived.elapsed/1000).toFixed(2)
@@ -1396,7 +1311,6 @@ start().then(async()=>{
 if(query.has('qa')){
   window.shipQA={
     get liveTrace(){return liveTrace},
-    get revision(){return lastRevision},
     engine,get gpu(){return nova?.stats},ready:()=>generated&&!working&&!running,
       get ship(){return shown},get result(){return derived},get choices(){return bank.map(b=>b.p)},
       get logs(){return bank.map(b=>b.log)},

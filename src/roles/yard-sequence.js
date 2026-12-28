@@ -267,48 +267,24 @@ export function launchPose(t,deck,length){
   const launch=(raised-drop*smooth(373,405,t))*settle
   return {launch,floating:launch/raised,pitch:.080*smooth(367,403,t)*settle}
 }
-export function yardShot(shot,home,range,frame,t,launch){
-  const {yard,water}=frame
-  const L=water.length
-  const lift=smooth(422,558,t)
-  const finish=smooth(763,1000,t)
-  const review=yard.cinematic
-  const original=shot.position.clone()
-  const view=original.clone().sub(home)
-  const radius=Math.max(1e-5,view.length())
-  const azimuth=Math.atan2(view.x,view.z)
-  const elevation=Math.asin(clamp(view.y/radius*.5+.5)*2-1)
-  const turn=water.heavy||water.reach?1-smooth(12,837,t):0
-  const yaw=(review?(-57+68*smooth(0,812,t)-11*finish):(-12+12*smooth(168,801,t)))+
-    (water.heavy?(water.bearing<-90?-8:106):(water.bearing??26)<90?2:-130)*turn
-  const pitch=(review?11:7)*(1-lift)+3*lift*(1-finish)+18*turn
-  const a=azimuth+yaw*Math.PI/180,e=Math.min(1.52,elevation+pitch*Math.PI/180)
-  view.set(Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)).multiplyScalar(radius)
-  const blend=review?smooth(874,1000,t):0
-  const h=(.777+.573*lift)*L,w=(1.37+.26*lift)*L,d=(.064+.051*lift)*L
-  // Widen the lens just ahead of the mast lift. Aim upwards only as
-  // the spars stand up, keeping the work deck in view during blue hour.
-  const aim=home.clone().set(.022*L,(.052+.372*smooth(462,565,t))*L+launch,0)
-  if(water.reach)aim.x+=.5*L*water.reach*smooth(650,806,t)
-  // Allow the same headroom as the finished view during the mast lift.
-  // The regular high shot spans 1.35 lengths around 0.424 lengths.
-  const extra=lift*Math.max(0,(frame.rigTop??0)-(.424+1.35*.5)*L)
-  aim.y+=extra*.5
-  const k=range(w,h+extra,d)
-  shot.position.copy(view).multiplyScalar(k).add(aim)
-  if(blend){
-    // The editor may still own a completely different ship. End at
-    // the live loft's actual framing, exactly as show(group,'live') will.
-    const end=original.clone()
-    if(!yard.review){
-      const {width,height,depth}=frame.extent
-      end.sub(home).multiplyScalar(range(width,height,depth)).add(frame.aim)
-    }
-    shot.position.lerp(end,blend)
+// Share the orbit with the finished ship. Only the pivot and distance
+// change as the hull, masts and projecting bow occupy more of the frame.
+export function yardShot(shot,home,fit,hx,hy,frame,t,launch){
+  const L=frame.water.length
+  const lift=smooth(476,563,t)
+  const bow=smooth(759,823,t)
+  const release=smooth(850,939,t)
+  const aim=home.clone().set(.022*L,(.01+.045*smooth(355,430,t))*L+launch,0)
+  let distance=Math.max(1.35*L/(2*hx),.58*L/(2*hy))+.12*L
+  if(frame.yard.review){
+    aim.lerp(home,lift)
+    distance+=(fit-distance)*lift
+  }else if(frame.framing){
+    const {rig,docked,ship}=frame.framing
+    aim.lerp(rig.aim,lift).lerp(docked.aim,bow).lerp(ship.aim,release)
+    distance+=(rig.distance-distance)*lift
+    distance+=(docked.distance-distance)*bow
+    distance+=(ship.distance-distance)*release
   }
-  if(pitch||yaw){
-    const source=original.sub(home).normalize()
-    const shift=shot.quaternion.clone().setFromUnitVectors(source,view.normalize())
-    shot.quaternion.premultiply(shift)
-  }
+  shot.position.sub(home).multiplyScalar(distance/fit).add(aim)
 }

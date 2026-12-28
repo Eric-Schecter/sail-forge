@@ -11,18 +11,6 @@
 .shipEditing #shipTools{display:flex;align-items:center;gap:2px}
 .shipEditing #shipTools>#revert{margin:0;line-height:1;color:var(--subtle);padding:8px}
 .shipEditing #shipTools>#revert:enabled{color:var(--accent)}
-.shipEditing #shipAsk{margin:7px 16px 0}
-.shipEditing .askEntry{padding:4px 4px 4px 12px;gap:9px;background:#05151fc4;border-color:#cce6ef35;border-radius:22px}
-.shipEditing .askEntry:focus-within{border-color:#edc886aa}
-.shipEditing #editApply{border-radius:50%;padding:0;width:32px;height:32px;flex:none;color:#30230f;background:var(--accent)}
-.shipEditing #editApply:disabled{opacity:1;background:#375365;color:#c3d8e1}
-.shipEditing #editApply:enabled:hover{background:#ffeac1}
-.shipEditing #editApply svg{width:18px;height:18px;stroke-width:2}
-.shipEditing #editUndo{padding:2px 6px}
-.shipEditing #panelTitle:has(+#editResponse:not([hidden])){display:none}
-.shipEditing .drawerHeading #editResponse{margin:0;flex:1;min-width:0;color:var(--accent);font-size:13px}
-.shipEditing .drawerHeading #editStatus{flex:0 1 auto;min-width:0;line-height:1.3}
-.shipEditing .drawerHeading #editUndo{width:32px;height:32px;padding:6px}
 .shipEditing #shipParts{margin:12px 16px 0;padding:3px;gap:3px;border-radius:13px;background:#061723a6}
 .shipEditing #shipParts button{height:44px;gap:5px;min-width:0;color:#acc4d1;border-radius:10px}
 .shipEditing #shipParts button[aria-pressed=true]{background:#284657;box-shadow:0 1px 3px #0002,inset 0 1px #fff1;color:var(--accent)}
@@ -162,14 +150,12 @@
 .expandParts[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
 .visualGroup #extraParts{padding-bottom:9px}
 @media(max-height:740px),(max-width:760px){
-  .shipEditing #shipAsk{margin:4px 11px 0}
   .shipEditing #shipParts{margin:7px 11px 0}
   .shipEditing #shipParts button{height:36px}
   .shipEditing #shipParts svg{width:22px;height:22px}
   .shipEditing .drawerHeading{padding:4px 9px 2px 14px}
   .shipEditing #shipFooter{padding:8px 11px}
   .shipEditing #sidebar{padding:11px 12px}
-  .shipEditing .askEntry{padding:2px 3px 2px 10px}
   .visualGroup .fineSlide{min-height:36px}
   .visualGroup .pieces{gap:5px}
   .visualGroup .diagram{margin-top:7px}
@@ -196,7 +182,6 @@
   .shipEditing #shipFooter{padding:6px 9px}
   .shipEditing #shipParts button{height:33px;gap:3px}
   .shipEditing #shipParts svg{width:20px;height:20px}
-  .shipEditing #shipAsk{margin-top:1px}
   .shipEditing #shipParts{margin-top:5px}
   .shipEditing .pieces.hulls .picture{height:67px}
   .shipEditing #sidebar{padding:8px 11px}

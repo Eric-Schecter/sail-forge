@@ -18,11 +18,11 @@ function followShip(sea,shot,lag){
   const lead=lag>0?lag*Math.tanh(sea.pace/lag):0
   shot.position.x+=sea.distance-lead
 }
-function eachVertex(root,visit){
+function eachVertex(root,visit,include){
   root.updateMatrixWorld(true)
   const v=vec()
   root.traverseVisible(mesh=>{
-    if(!mesh.isMesh)return
+    if(!mesh.isMesh||include&&!include(mesh))return
     const p=mesh.geometry.attributes.position
     for(let i=0;i<p.count;i++)visit(v.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld))
   })
@@ -32,6 +32,7 @@ function eachVertex(root,visit){
 const pixelRatio=()=>Math.min(2,Math.max(1.7,devicePixelRatio||1))
 const full=(camera,group,w,h)=>[{camera,group,x:0,y:0,w,h}]
 const perspectives={...angles,hero:[26,5.5],front:[90,1],side:[0,1],back:[-90,1],waterline:[18,-8]}
+const shipyardView=[22,9]
 function designOf(group,bounds){
   let plan,skin,port=Infinity,keel=0,rigged=false
   group.traverse(node=>{
@@ -116,13 +117,19 @@ function studio(host,nova,fail,query){
       next.aim.y+=extra*.5
     }
     const longBow=next?.liveMesh&&next.water?.reach
-    if(next?.liveMesh&&!next.yard?.review&&(!fit||next.starting||(longBow||next.water.heavy)&&next.number===1)){
+    if(next?.liveMesh&&!next.yard?.review&&(!fit||next.starting||!live&&(longBow||next.water.heavy)&&next.number===1)){
       // Start wide even after inspecting a previous ship at close range.
       // The orbit stays usable throughout.
       angle='hero'
+      const damping=orbit.enableDamping
+      orbit.enableDamping=false
+      orbit.update()
+      orbit.enableDamping=damping
       fit=next.water.length*2
       home.copy(next.aim);orbit.target.copy(home)
-      const a=rads(next.water.bearing??26),e=rads(next.water.heavy?.25:longBow?-4:next.water.open?6:14)
+      // Later AI decisions about the rig or ram must not flip the camera
+      // across the keel. The shipyard owns one orbit from the empty slip on.
+      const [a,e]=(live?shipyardView:[next.water.bearing??26,next.water.heavy?.25:longBow?-4:next.water.open?6:14]).map(rads)
       cam.position.set(Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e))
         .multiplyScalar(fit).add(home)
       orbit.minDistance=fit*.08;orbit.maxDistance=fit*3
@@ -160,7 +167,23 @@ function studio(host,nova,fail,query){
     const t=yard?.read()
     const {launch=0,floating=0,pitch=0}=yard&&sea?launchPose(t,yard.deck,active.water.length):{}
     if(yard){
-      yardShot(shot,home,(width,height,depth)=>(Math.max(width/(2*hx),height/(2*hy))+depth)/fit,active,t,launch)
+      if(!yard.review&&!yard.vacant&&t>=476&&!active.framing){
+        // Use the actual rig before fitting the projecting bow. Cache per
+        // revision, never walk the mesh on every animation frame.
+        const dir=cam.position.clone().sub(orbit.target).normalize()
+        const pivot=active.box.getCenter(vec())
+        const {length:L,beam}=active.water
+        // The temporary slip is wider and lower than the hull. Include
+        // its four bottom corners only while the ship is on its supports.
+        const slip=[]
+        for(const x of [-1,1])for(const z of [-1,1])
+          slip.push(vec().set(x*.56*L,yard.floor,z*(beam*.5+.11*L)))
+        const ship=measure(active.group,pivot,dir,slip)
+        const rig=active.water.reach?measure(active.group,pivot,dir,slip,
+          mesh=>!/^(Beakhead|Figurehead|Carved |Stays|Headsails|Spritsail)/.test(mesh.name)):ship
+        active.framing={rig:rig.docked,docked:ship.docked,ship}
+      }
+      yardShot(shot,home,fit,hx,hy,active,t,launch)
       active.floor.y=yard.floor+((active.restY??floor.y)-yard.floor)*smooth(908,1000,t)
     }else if(active?.box){
       // Frame the working drawing in metres, maintaining the user's orbit
@@ -294,13 +317,7 @@ function studio(host,nova,fail,query){
   })
   // Fit the actual vertices to the clear rectangle between the controls.
   // Slopes are measured from the optical axis of the full-window canvas.
-  function view(key='hero',retain){
-    angle=key
-    if(!w||!h)return Promise.resolve()
-    if(!object)return study?.liveMesh?render():Promise.resolve()
-    const studyAngle=key==='hero'&&document.documentElement.hasAttribute('data-form')
-    const [a,e]=(key==='hero'&&plan?.bearing!=null?[plan.bearing,plan.heavy?.25:-4]:plan?.open&&key==='hero'?[26,6]:studyAngle?[26,14]:perspectives[key]||angles.hero).map(rads)
-    const dir=new Vector3(Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e))
+  function measure(group,pivot,dir,slip,include){
     const right=vec().crossVectors(cam.up,dir).normalize(),up=vec().crossVectors(dir,right)
     const back=vec().set(0,0,1).applyQuaternion(offset)
     const basis=(x,y,z)=>vec().addScaledVector(right,x).addScaledVector(up,y).addScaledVector(dir,z)
@@ -309,15 +326,35 @@ function studio(host,nova,fail,query){
     const rise=vec().set(0,1,0).applyQuaternion(offset)
     const u=basis(across.x,across.y,across.z),v=basis(rise.x,rise.y,rise.z)
     let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity
-    eachVertex(object,p=>{
-      p.sub(center)
+    function project(p){
+      p.sub(pivot)
       const x=p.dot(u),y=p.dot(v),z=p.dot(axis)
       l=Math.min(l,x+(cx-hx)*z);r=Math.max(r,x+(cx+hx)*z)
       b=Math.min(b,y+(cy-hy)*z);t=Math.max(t,y+(cy+hy)*z)
+    }
+    const bounds=()=>({
+      distance:Math.max((r-l)/(2*hx),(t-b)/(2*hy))/back.z,
+      aim:pivot.clone().addScaledVector(u,(r+l)/2).addScaledVector(v,(t+b)/2)
     })
-    const distance=Math.max((r-l)/(2*hx),(t-b)/(2*hy))/back.z
+    eachVertex(group,project,include)
+    const result=bounds()
+    if(slip){
+      for(const corner of slip)project(corner.clone())
+      result.docked=bounds()
+    }
+    return result
+  }
+  function view(key='hero',retain){
+    angle=key
+    if(!w||!h)return Promise.resolve()
+    if(!object)return study?.liveMesh?render():Promise.resolve()
+    const hero=live?shipyardView:plan?.bearing!=null?[plan.bearing,plan.heavy?.25:-4]:
+      plan?.open?[26,6]:document.documentElement.hasAttribute('data-form')?[26,14]:perspectives.hero
+    const [a,e]=(key==='hero'?hero:perspectives[key]||angles.hero).map(rads)
+    const dir=retain?retain.vector.clone().normalize():new Vector3(Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e))
+    const {aim,distance}=measure(object,center,dir)
     orbit.minDistance=distance*.08;orbit.maxDistance=distance*3
-    orbit.target.copy(center).addScaledVector(u,(r+l)/2).addScaledVector(v,(t+b)/2)
+    orbit.target.copy(aim)
     cam.position.copy(orbit.target).addScaledVector(dir,distance)
     if(key==='waterline'){
       orbit.target.set(plan.length*.035,plan.beam*.41,0)
@@ -350,6 +387,12 @@ function studio(host,nova,fail,query){
     hy=area.height*slope/margin
     // The ray through the center of the clear region points at the orbit target.
     offset.setFromUnitVectors(vec().set(cx,cy,-1).normalize(),forward)
+    if(study?.liveMesh&&!study.yard?.review){
+      // The previous selection still owns object until the last yard frame.
+      study.framing=null
+      render().catch(fail)
+      return
+    }
     view(angle,retain).catch(fail)
   }
   resize()
@@ -383,9 +426,10 @@ function studio(host,nova,fail,query){
       if(preserve==='live'&&study?.liveMesh&&study.group===group){
         // Keep the projection, pan and orbit of the last submitted edit.
         const {width,height,depth=0}=study.extent
-        const ratio=(Math.max(width/(2*hx),height/(2*hy))+depth)/fit
-        for(const p of [cam.position,orbit.target])p.sub(home).multiplyScalar(ratio).add(study.aim)
-        home.copy(study.aim)
+        const {distance,aim}=study.framing?.ship??{distance:Math.max(width/(2*hx),height/(2*hy))+depth,aim:study.aim}
+        const ratio=distance/fit
+        for(const p of [cam.position,orbit.target])p.sub(home).multiplyScalar(ratio).add(aim)
+        home.copy(aim)
         fit*=ratio
         orbit.minDistance=fit*.08;orbit.maxDistance=fit*3
         orbit.update()
@@ -420,7 +464,7 @@ function studio(host,nova,fail,query){
   const ortho=new OrthographicCamera(-1,1,1,-1,.1,900)
   async function portrait(group){
     const recipe=group.userData.pelagos
-    const port=recipe?.deck?.ram&&recipe.rig?.tack!==1
+    const port=!live&&recipe?.deck?.ram&&recipe.rig?.tack!==1
     ortho.position.set(77,41,port?-210:210)
     ortho.lookAt(0,0,0);ortho.updateMatrixWorld(true)
     const box=new Box3()

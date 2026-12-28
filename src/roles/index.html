@@ -148,17 +148,6 @@
       <button id="go" class="gold" title="按描述生成"><span>生成</span></button>
     </div>
  </section>
-   <form id="shipAsk" hidden>
-     <div class="askEntry">
-       <i data-i="star"></i>
-       <input id="editPrompt" type="text" maxlength="220" autocomplete="off" aria-label="描述要修改的部分" placeholder="描述修改，如改成三桅">
-       <button type="submit" id="editApply" disabled>应用</button>
-     </div>
-     <div id="editResponse" hidden>
-       <span id="editStatus" role="status" aria-live="polite"></span>
-       <button type="button" id="editUndo" class="text" hidden>撤销</button>
-     </div>
-   </form>
  <aside id="drawer" aria-label="编辑面板" hidden>
    <div class="row drawerHeading">
      <h3 id="panelTitle" tabindex="-1">局部调整</h3>
@@ -217,7 +206,6 @@
 <div id="toast" role="status"></div>
 <div id="shipMenu" role="group" aria-label="船只操作" hidden>
   <button id="shipOnline" type="button"><i data-i="external"></i>在线编辑</button>
-  <button id="shipRefit" type="button"><i data-i="star"></i>文字调整</button>
   <button id="shipExport" type="button"><i data-i="download"></i>导出 GLB</button>
   <button id="shipDelete" type="button"><i data-i="trash"></i>删除记录</button>
 </div>
