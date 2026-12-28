@@ -25,7 +25,6 @@ import {interpret,unload,connectFolder,folderReady,reusesModel,weightSet} from '
 import {construct,binary,destroy} from './build.js'
 import {preview} from './preview.js'
 import {display,bind} from './controls.js'
-import {enterVisual,exitVisual,showDrawing,chooseMast,aimVisual} from './visual-controls.js'
 import {bindPartSelection} from './part-select.js'
 import {partStrip} from './part-strip.js'
 import {sign} from './part-drawings.js'
@@ -196,38 +195,33 @@ const study=nova&&sceneStudy({nova,view,fail:showError,yardMode,edit:(p,resume)=
   update(p,{preserve:'orbit',resume})
 }})
 const compact=()=>document.body.classList.contains('compact')
-const adjust=$('shipAdjust'),dismiss=document.querySelector('[data-tab="dream"]')
 let editing=null,lastRevision,strip
 // Attachments belong to the next request. Adjustments belong to the
 // selected ship and must leave that request (including its image) intact.
 function simpleFallback(on){
-  if(!live||study)return
+  if(!live||study&&!on)return
   for(const key of ['sight','compact'])document.body.classList.toggle(key,on)
   $('simpleReturn').hidden=on
 }
 const editHint=$('editPrompt')?.placeholder
-function editSession(inline){
-  return {start:current,layout:placement,dirty,failed:false,inline}
-}
-function beginEdit(){
-  if(!shown||running||working||!compact())return
+function editSession(){return {start:current,layout:placement,dirty,failed:false,inline:true}}
+function textDraft(){
+  if(!shown||running||working||editing)return
   strip.hide()
-  // The pencil can take over a draft without changing its undo point.
-  editing??=editSession(false)
-  editing.inline=false
-  simpleFallback(false)
-  editPanel(true,editing.part)
-  $('panelTitle').focus({preventScroll:true})
+  editing=editSession()
+  $('shipAsk').hidden=false
+  $('editPrompt').value='';$('editPrompt').placeholder=editHint
+  editMessage();refresh()
+  $('editPrompt').focus({preventScroll:true})
 }
 function selectPart(p,hit,sliding){
   if(!shown||running||editing?.failed)return
   // Merely inspecting a part never creates an edit or a history item.
-  editing??=editSession(true)
+  editing??=editSession()
   editing.part=hit
   editing.last=null
-  if(!editing.inline)editMessage()
+  editMessage()
   update(p,{redraw:false,preserve:true,sliding})
-  if(!editing.inline)showPart(hit.tab,hit)
 }
 if(live){
   const hoist=$('sailHoist')
@@ -246,7 +240,6 @@ if(live){
   $('prompt').placeholder='描述你想要的船…'
   $('simpleReturn').onclick=()=>{selectTab('dream');simpleFallback(true)}
   $('briefMore').onclick=()=>$('photo').click()
-  adjust.onclick=beginEdit
   strip=partStrip({get:()=>current,select:selectPart,
     cancel:()=>finishEdit('cancel'),commit:()=>finishEdit('save'),download:()=>$('export').click()})
   bindPartSelection(view,()=>{
@@ -256,10 +249,12 @@ if(live){
     return shown
   },(hit,x,y,bounds)=>{
     if(editing)editing.part=hit
-    if(editing&&!editing.inline)showPart(hit.tab,hit)
     strip.open(hit,x,y,bounds)
   },showError)
-  $('shipDone').onclick=()=>finishEdit('save')
+  $('partActions').prepend($('shipAsk'))
+  $('shipRefit').onclick=textDraft
+  $('shipImport').onclick=()=>$('read').click()
+  $('shipDelete').onclick=askDelete
   $('shipExport').onclick=()=>$('export').click()
   $('editPrompt').oninput=editButtons
   let composing=false
@@ -277,40 +272,21 @@ if(live){
     if(editing&&!editing.failed)editMessage('已撤销上次文字修改')
   }
   $('shipOnline').onclick=async()=>{
-    if(!editing||running||working||editing.failed)return
-    const group=shown.group
-    running=true;refresh()
-    editMessage('正在连接 Nova Editor…')
+    if(!shown||running||working||editing)return
+    const ship=shown
+    running=true;refresh();toast('正在连接 Nova Editor…')
     try{
-      await openEditor(()=>binary(group),current.seed)
-      editMessage('已发送当前船只到 Nova Editor',false,!!editing?.last)
-    }catch(e){editMessage(e.message,true,!!editing?.last)}
+      await openEditor(()=>binary(ship.group),ship.plan.seed)
+      toast('已发送当前船只到 Nova Editor')
+    }catch(e){showError(e)}
     finally{running=false;refresh()}
   }
-  for(const button of $$('[data-part]')){
-    button.title=button.textContent
-    button.setAttribute('aria-label',button.textContent)
-    button.innerHTML=sign(button.dataset.part)+'<span>'+button.textContent+'</span>'
-    button.onclick=()=>showPart(button.dataset.part)
-  }
-  for(const [id,glyph,label] of [['editApply','apply','应用'],['editUndo','undo','撤销'],['shipExport','download','导出 GLB']]){
-    const el=$(id)
-    el.title=label
-    el.setAttribute('aria-label',label)
-    el.innerHTML=sign(glyph)+(id==='shipExport'?'GLB':'')
-  }
-  for(const button of $$('[data-ship]')){
-    if(!study&&button.dataset.ship==='sight-design')button.hidden=true
-    button.onclick=()=>finishEdit(button.dataset.ship)
+  for(const [id,glyph,label] of [['editApply','apply','应用'],['editUndo','undo','撤销']]){
+    const el=$(id);el.title=label;el.setAttribute('aria-label',label);el.innerHTML=sign(glyph)
   }
 }
 function editMessage(text='',error=false,undo=false){
   const status=$('editResponse')
-  // A short receipt can share the title row with Undo. Keep longer
-  // explanations below the prompt where they can wrap freely.
-  const short=undo&&!error&&text.replace(/[^\x00-\x7f]/g,'xx').length<=20
-  if(short)$('panelTitle').after(status)
-  else if(status.parentElement!==$('shipAsk'))$('shipAsk').append(status)
   status.hidden=!text
   status.toggleAttribute('data-error',error)
   $('editStatus').textContent=text
@@ -351,51 +327,12 @@ async function applyRevision(){
     }
     session.last=before
     lastRevision.elapsed=performance.now()-start
-    if(result.part==='rig'){
-      const prior=before.p.rig.masts
-      const changed=current.rig.masts.findIndex(m=>!prior.some(o=>JSON.stringify(o)===JSON.stringify(m)))
-      if(changed>=0)chooseMast($('controls'),changed)
-    }
-    showPart(result.part)
     $('editPrompt').value=''
     $('editPrompt').placeholder='继续描述修改…'
     const label=result.log.engine==='指定参数'?'':result.log.engine+' · '
     editMessage(label+result.message,false,true)
   }catch(e){editMessage(e.message,true,!!session.last)}
   finally{running=false;refresh()}
-}
-function showPart(part,hit){
-  for(const button of $$('#shipParts button'))button.setAttribute('aria-pressed',String(button.dataset.part===part))
-  aimVisual($('controls'),hit)
-  display($('controls'),current,[part])
-  $('sidebar').scrollTop=0
-}
-function editPanel(open,hit){
-  document.body.classList.toggle('shipEditing',open)
-  $('shipTools').hidden=$('shipFooter').hidden=$('shipParts').hidden=$('shipAsk').hidden=!open
-  $('editPrompt').value=''
-  $('editPrompt').placeholder=editHint
-  editMessage()
-  const revert=$('revert')
-  if(open){
-    enterVisual($('controls'),shown.sections)
-    $('shipTools').prepend(revert)
-    revert.title='重置'
-    revert.setAttribute('aria-label','重置')
-    revert.innerHTML=sign('reset')
-    showPart(hit?.tab||'hull',hit)
-  }else{
-    exitVisual($('controls'))
-    $('inspected').after(revert)
-    revert.removeAttribute('title')
-    revert.removeAttribute('aria-label')
-    revert.textContent='还原此案'
-    controls()
-  }
-  dismiss.title=open?'取消调整':'收起面板'
-  dismiss.setAttribute('aria-label',dismiss.title)
-  selectTab(open?'detail':'dream')
-  refresh()
 }
 function resetEdit(){
   if(!editing||running)return
@@ -404,7 +341,6 @@ function resetEdit(){
 }
 async function finishEdit(action){
   if(!editing||running||working)return
-  const {inline}=editing
   strip.hide()
   closePopup()
   try{
@@ -426,16 +362,12 @@ async function finishEdit(action){
       if(!saved)$('message').textContent='浏览器无法保存历史，调整后的副本仅在此页保留。请导出 GLB。'
     }else if(action!=='cancel'&&current!==editing.start)remember(editing.start,editing.layout??null)
     editing=null
-    if(inline){
-      strip.sync(false)
-      controls()
-    }else editPanel(false)
-    if(action==='editor')$('prompt').focus({preventScroll:true})
-    else if(study)await study.open(shown,dirty?null:bank[selected]?.log,action==='sight-design'?{stage:'design'}:finalView)
+    $('shipAsk').hidden=true
+    strip.sync(false);controls()
+    if(study)await study.open(shown,dirty?null:bank[selected]?.log,finalView)
     else simpleFallback(true)
   }catch(e){showError(e)}
   finally{running=false;refresh()}
-  if(compact()&&!inline)adjust.focus({preventScroll:true})
 }
 $('sceneStudy').hidden=!study
 $('sceneStudy').onclick=()=>{
@@ -458,6 +390,7 @@ $('openFleet').onclick=()=>{
   compare(bank.map((entry,i)=>i===selected&&dirty?{p:current,caption:equipment(current,shown.stats)}:entry))
 }
 function refresh(){
+  document.body.toggleAttribute('data-empty',live&&!shown&&!creating)
   const inline=!!editing?.inline
   strip?.sync(inline,dirty,running||working,editing?.failed)
   $('sceneStudy').disabled=live&&running||!study?.active&&(!shown||working||running)
@@ -472,13 +405,8 @@ function refresh(){
   $('go').disabled=$('more').disabled=$('random').disabled=running||inline
   $('briefMore').disabled=running
   $('noteButton').disabled=$('forgetNote').disabled=$('remove').disabled=$('flip').disabled=running
-  adjust.disabled=running||working||!shown
-  if(editing){
-    editButtons()
-    $('shipDone').disabled=$('shipExport').disabled=$('shipOnline').disabled=$('shipMore').disabled=running||working||editing.failed
-    $('shipDone').textContent=dirty?'保存副本':'完成'
-    for(const button of $$('[data-ship]'))button.disabled=$('shipMore').disabled
-  }
+  if(editing)editButtons()
+  for(const el of $$('.shipActions,#shipMenu button,#emptyImport'))el.disabled=running||working||inline
   $('simpleReturn').disabled=running
   for(const el of $$('[data-lock]'))el.disabled=running
   for(const el of $$('[data-card]'))el.disabled=running||inline
@@ -486,11 +414,11 @@ function refresh(){
   $('controls').inert=running
   badge()
   $('revert').disabled=running||(editing?!editing.failed&&current===editing.start:!bank[selected])
-  if(editing)dismiss.disabled=running||working
   generateLabel()
 }
 function busy(v){$('wait').hidden=!v;$('wait').textContent=v??''}
 function remember(old=current,layout=placement){
+  if(live&&!shown)return
   const item={p:old,layout:layout??undefined}
   if(!history.length||JSON.stringify(item)!==JSON.stringify(history.at(-1)))history.push(structuredClone(item))
   if(history.length>65)history.shift()
@@ -517,10 +445,6 @@ function setHeading(plan,stats){
     el.setAttribute('aria-pressed','false')
   }
   const active=$('lineup').querySelector('[data-card="'+row+'"]')
-  if(live){
-    adjust.hidden=!active
-    if(active)active.parentElement.append(adjust)
-  }
   if(active){
     active.classList.add('on')
     active.setAttribute('aria-pressed','true')
@@ -532,7 +456,6 @@ function setHeading(plan,stats){
 async function present(ship,preserve=false){
   await show(ship.group,preserve)
   shown=ship
-  if(editing)showDrawing($('controls'),ship.plan,ship.sections)
   setHeading(ship.plan,ship.stats)
 }
 function controls(keep=true){
@@ -569,7 +492,7 @@ async function drain(){
       else{
         await present(ship,req.preserve)
         if(editing)editing.failed=false
-        if(req.ticket===requestId&&req.resume)await study.open(ship,dirty?null:bank[selected]?.log,req.resume)
+        if(req.ticket===requestId&&req.resume&&study)await study.open(ship,dirty?null:bank[selected]?.log,req.resume)
       }
     }
   }catch(e){if(editing)editing.failed=true;if(form)study?.close(!!editing?.inline);strip?.hide();showError(e)}
@@ -632,13 +555,104 @@ function paintCards(){
     if(live){
       const slot=document.createElement('div')
       slot.className='shipSlot'
-      slot.append(el)
+      const more=document.createElement('button')
+      more.type='button';more.className='shipActions';more.dataset.pop='shipMenu'
+      more.setAttribute('aria-label',name+' · 更多操作');more.title='更多操作'
+      more.setAttribute('aria-expanded','false');more.setAttribute('aria-controls','shipMenu')
+      more.innerHTML='<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.65"/><circle cx="10" cy="10" r="1.65"/><circle cx="16" cy="10" r="1.65"/></svg>'
+      more.onclick=()=>openShipMenu(more,ships[index])
+      el.oncontextmenu=ev=>{ev.preventDefault();more.click()}
+      el.onkeydown=ev=>{if(ev.key==='Delete'){ev.preventDefault();askDelete(ships[index])}}
+      el.onclick=()=>el.classList.contains('on')?more.click():choose(index,ships)
+      slot.append(el,more)
       fragment.append(slot)
     }else fragment.append(el)
+  }
+  if(live&&!rows.length){
+    const load=document.createElement('button')
+    load.type='button';load.id='emptyImport';load.textContent='打开设计'
+    load.onclick=()=>$('read').click();fragment.append(load)
   }
   list.replaceChildren(fragment)
   list.scrollTop=list.scrollLeft=0
 }
+let actionEntry,pendingRemoval
+function openShipMenu(button,entry){
+  if(!live||running||working||editing)return
+  const closing=opener===button
+  closePopup()
+  if(closing)return
+  strip.hide()
+  opener=button;actionEntry=entry
+  const menu=$('shipMenu')
+  const selectedCard=button.parentElement.querySelector('.card').classList.contains('on')
+  for(const id of ['shipRefit','shipOnline','shipExport','shipImport'])$(id).hidden=!selectedCard
+  menu.hidden=false
+  const rect=button.parentElement.getBoundingClientRect()
+  const w=menu.offsetWidth,h=menu.offsetHeight
+  const horizontal=getComputedStyle($('lineup')).flexDirection==='row'
+  menu.style.left=Math.max(8,Math.min(innerWidth-w-8,horizontal?rect.left:rect.right+9))+'px'
+  const top=horizontal?(rect.top>h+16?rect.top-h-8:rect.bottom+8):rect.top
+  menu.style.top=Math.max(8,Math.min(innerHeight-h-8,top))+'px'
+  button.setAttribute('aria-expanded','true')
+  menu.querySelector('button:not([hidden])').focus({preventScroll:true})
+}
+$('shipMenu').addEventListener('click',ev=>{if(ev.target.closest('button'))closePopup()})
+for(const [target,event] of [[window,'resize'],[$('lineup'),'scroll']]){
+  target.addEventListener(event,()=>{if(opener?.dataset.pop==='shipMenu')closePopup()})
+}
+function askDelete(target){
+  if(!live||running||working||editing)return
+  const entry=target?.p?target:actionEntry
+  if(!entry)return
+  pendingRemoval=entry
+  closePopup()
+  $('deleteImage').src=entry.image
+  $('deleteName').textContent=nameFor(entry.p)+' · '+brief(entry.p)[0]
+  $('deleteShip').returnValue='cancel'
+  $('deleteShip').showModal()
+}
+$('deleteShip').onclose=async()=>{
+  const target=pendingRemoval
+  pendingRemoval=null
+  $('deleteImage').removeAttribute('src')
+  if(!target||$('deleteShip').returnValue!=='delete'||running||working||editing)return
+  const old=catalogue.find(target.p,target.layout)
+  if(!old)return
+  const active=bank[selected]
+  const removingActive=old===catalogue.find(active?.p,active?.layout)
+  const keep=item=>old!==catalogue.find(item.p,item.layout)
+  const earlier=history.filter(keep),later=future.filter(keep)
+  running=true;refresh();strip.hide()
+  try{
+    if(!await catalogue.remove(target))return
+    history=earlier;future=later;actionEntry=null
+    const rows=catalogue.rows()
+    paintCards()
+    if(!rows.length){
+      await setScene('dock')
+      study?.close(true)
+      view.clearShip()
+      shown=placement=lastInterpret=undefined
+      derived=false;dirty=false;generated=false
+      current=plain();selected=-1;bank=[];history=[];future=[]
+      $('result').hidden=true
+      simpleFallback(true)
+    }else{
+      const row=(!removingActive&&catalogue.find(active?.p,active?.layout))||rows[Math.min(old.row,rows.length-1)]
+      useBatch(row.ships);selected=row.index
+      if(removingActive){
+        await update(row.entry.p,{preserve:false,manual:false,layout:row.entry.layout??null,resume:finalView})
+        $('why').textContent=row.entry.why
+        derived={engine:'本机生成历史',cached:true}
+        simpleFallback(true)
+      }else setHeading(shown.plan,shown.stats)
+    }
+    toast('已删除记录')
+  }catch(e){showError(e)}
+  finally{running=false;refresh()}
+}
+
 function selectTab(key){
   closePopup()
   const open=key!=='dream'
@@ -1002,6 +1016,7 @@ function diverse(opts){
 }
 
 async function generate({initial=false,shuffle=false,rebuild=false}={}){
+  if(editing)return
   strip?.hide()
   if(running)return
   closePopup()
@@ -1309,6 +1324,21 @@ async function openPlan(file){
   if(raw?.v!==2||!raw.hull||!raw.rig||!raw.deck||!raw.paint||!Array.isArray(raw.rig.masts))throw Error('请选择自由设计版导出的 GLB 或图纸文件。')
   remember()
   selected=-1
+  if(live){
+    closePopup();strip.hide()
+    const previous=shown
+    await update(raw,{preserve:false,manual:false,layout:layout??raw.pelagosLayout??null,resume:finalView})
+    if(!shown||shown===previous){simpleFallback(true);return}
+    running=true;refresh()
+    try{
+      const entry={p:current,layout:placement,image:await portrait(shown.group),caption:equipment(current,shown.stats),why:'从设计文件打开'}
+      useBatch([entry]);selected=0;generated=true
+      const saved=await catalogue.add(bank).then(()=>true,()=>false)
+      paintCards();setHeading(shown.plan,shown.stats);simpleFallback(true)
+      toast(saved?'已打开船只设计':'已打开，当前浏览器未能保存历史')
+    }finally{running=false;refresh()}
+    return
+  }
   update(raw,{preserve:false,manual:false,layout:layout??raw.pelagosLayout??null})
   $('result').hidden=true
   selectTab('detail')
@@ -1316,7 +1346,7 @@ async function openPlan(file){
 }
 $('read').onchange=()=>{openPlan($('read').files[0]).catch(showError);$('read').value=''}
 document.addEventListener('keydown',ev=>{
-  if($('fleet').open||$('process').open||$('dialog').open||ev.isComposing)return
+  if($('deleteShip').open||$('fleet').open||$('process').open||$('dialog').open||ev.isComposing)return
   if(ev.key==='Escape'){
     if(strip?.visible)strip.hide()
     else if(opener)closePopup(true)
@@ -1375,6 +1405,9 @@ async function start(){
     }
   }catch(e){console.warn('Cannot restore local ships',e)}
   finally{running=false;busy();refresh()}
+  if(!generated&&live&&catalogue.wasCleared&&!replay&&!query.has('seed')){
+    paintCards();simpleFallback(true);refresh();return
+  }
   if(!generated)await generate({initial:true})
 }
 start().then(async()=>{
@@ -1384,6 +1417,7 @@ start().then(async()=>{
     const text=new URLSearchParams(location.hash.slice(1)).get('brief')
     if(text?.trim())setPrompt(text.trim().slice(0,$('prompt').maxLength))
   }
+  if(live&&!shown){simpleFallback(true);return}
   if(query.has('process')||document.body.hasAttribute('data-process')){$('showProcess').click();return}
   simpleFallback(true)
   if(study&&(form||query.has('study')||document.body.hasAttribute('data-insitu'))){

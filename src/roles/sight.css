@@ -198,44 +198,47 @@ body.compact #dream:focus-within{border-color:#f5cd87a6}
 .compact #briefMore:hover{background:#efd0a11f;color:var(--glow)}
 .compact #dream:has(#drop.drag){border:1px dashed var(--glow)}
 
-/* One edit button follows the active history card. It is a sibling so
-   selecting a ship and editing it remain distinct keyboard/touch actions. */
+/* Per-ship actions stay separate from the thumbnail selection target. */
 .shipSlot{display:contents}
 .sight .shipSlot{display:block;position:relative;flex:none;scroll-snap-align:start}
 .sight #bench .deck #lineup .shipSlot .card{width:100%;height:100%;scroll-snap-align:none}
-#shipAdjust{display:none}
-.compact .shipSlot #shipAdjust{
-  display:flex;position:absolute;bottom:0;right:0;padding:0;width:34px;height:34px;
-  border:0;border-radius:50%;background:none;color:#201c15;outline-offset:-3px
+.shipSlot .shipActions{display:none}
+.compact .shipSlot .shipActions{
+  position:absolute;right:2px;bottom:2px;display:flex;align-items:center;justify-content:center;
+  min-width:0;padding:0;width:26px;height:24px;line-height:0;border-radius:10px;
+  background:#082030de;color:#fff0ca;border:1px solid #ffdf9b69
 }
-#shipAdjust svg{
-  width:24px;height:24px;padding:4px;background:linear-gradient(125deg,#ffe0a4,#ebb976);
-  box-shadow:0 0 0 1px #142332b3,0 2px 6px #07121d61;border-radius:50%
+.shipSlot .shipActions svg{width:18px;height:18px}
+@media(hover:hover){
+  .compact .shipSlot:not(:hover,:focus-within,:has(.on)) .shipActions[aria-expanded=false]{opacity:0}
 }
-#shipAdjust:hover svg,#shipAdjust:focus-visible svg{background:#ffebba}
-@media(max-width:830px),(max-height:590px){
-  .compact .shipSlot #shipAdjust{width:30px;height:30px}
-  #shipAdjust svg{width:21px;height:21px;padding:3.5px}
+.compact .shipSlot .shipActions:is(:hover,:focus-visible,[aria-expanded=true]){color:#102b3d;background:#ffda96}
+body.partDraft .shipSlot .shipActions,.studyLive .shipSlot .shipActions{display:none}
+#shipMenu,#deleteShip{
+  padding:5px;border:1px solid #cdeaff38;border-radius:15px;background:#0c2639f7;
+  box-shadow:0 7px 25px #00152755;color:#f0f8ff;backdrop-filter:blur(12px)
 }
-body.shipEditing{grid-template-rows:minmax(0,1fr)}
-.shipEditing :is(header,#dream,.rail,.plate){display:none!important}
-.shipEditing main.editing{
-  grid-area:1/1;grid-template-rows:minmax(0,1fr);
-  grid-template-columns:minmax(0,1fr) clamp(310px,27vw,380px);padding:0
-}
-.shipEditing main #bench{display:block;grid-area:1/1;min-width:0}
-.shipEditing main #bench .stage{position:absolute;inset:0}
-.shipEditing main #bench .stage #framing{inset:12px!important}
-.shipEditing #drawer{
-  grid-area:1/2;margin:14px 14px 14px 0;overflow:hidden;background:#0d2231f5;
-  border:1px solid #c8e4f42e;box-shadow:0 12px 36px #00101f36;border-radius:19px
-}
-.shipEditing .drawerHeading{padding:10px 10px 10px 20px;gap:3px}
-.shipEditing #panelTitle{flex:1}
-.shipEditing #panelTitle:focus{outline:0}
-.shipEditing #controls details{margin:0;padding:0;border:none}
-.shipEditing #controls summary,.shipEditing #controls details:not([open]){display:none}
-#shipAsk{margin:13px 15px 0;min-width:0}
+#shipMenu{position:fixed;z-index:45;min-width:150px;max-height:calc(100dvh - 16px);overflow:auto}
+#shipMenu button{display:flex;justify-content:flex-start;align-items:center;width:100%;height:40px;border-radius:10px;padding:0 14px;gap:10px;font-size:14px}
+#shipMenu svg{height:17px;width:17px}
+#shipMenu button:is(:hover,:focus-visible){background:#d4f5ff17}
+#shipDelete{color:#ffb5a3}
+#shipMenu:has(#shipOnline:not([hidden])) #shipDelete{margin-top:4px;border-top:1px solid #cee9ff1f}
+#emptyImport{color:var(--glow);min-height:40px;padding:5px;border-radius:10px;background:#0c2639cf;font-size:13px}
+body[data-empty] #viewer{visibility:hidden}
+#deleteShip{position:fixed;margin:auto;inset:0;width:min(320px,90vw);height:fit-content;padding:20px}
+#deleteShip::backdrop{background:#05182580}
+#deleteShip h3{font-size:17px;color:#ffdfa4;margin:0}
+#deleteShip form>div{display:flex;align-items:center;gap:14px;margin:16px 0;color:#e2edf5;font-size:14px}
+#deleteShip img{object-fit:contain;width:84px;height:68px;border-radius:9px;background:#ffffff10}
+#deleteShip footer{display:flex;justify-content:flex-end;gap:9px}
+#deleteShip button{border-radius:20px;padding:9px 22px;background:#ffffff10}
+#deleteShip button[value=delete]{color:#331512;background:#ffb6a6}
+#partActions:has(#shipAsk:not([hidden])){max-width:calc(100vw - 20px);padding:7px;flex-wrap:wrap;justify-content:center}
+#shipAsk{min-width:0;width:min(375px,calc(100vw - 50px))}
+#partActions #editApply,#partActions #editUndo{min-width:32px;width:32px;height:32px;padding:5px}
+#partActions #shipAsk .lineArt{stroke:currentColor;fill:none;stroke-width:1.65}
+
 .askEntry{display:flex;align-items:center;gap:7px;padding:4px 4px 4px 11px;background:#061620a6;border:1px solid #c2dfec40;border-radius:14px}
 .askEntry:focus-within{border-color:#ffdb9a99}
 .askEntry i{color:#efcc93}
@@ -249,44 +252,6 @@ body.shipEditing{grid-template-rows:minmax(0,1fr)}
 #editStatus{flex:1;overflow-wrap:anywhere}
 #editResponse[data-error]{color:#ffbc9f}
 #editUndo{flex:none;font-size:12px;padding:3px 5px;color:#ffda96}
-#shipParts{display:grid;grid-template-columns:repeat(4,1fr);padding:4px;margin:10px 15px 0;border-radius:12px;background:#071823a8}
-#shipParts button{color:#bcd2df;padding:7px 0;font-size:13px}
-#shipParts button[aria-pressed=true]{background:#304454;color:#ffdb9a;box-shadow:0 1px 5px #09152266}
-.shipEditing #inspected{color:#f9d8a0;font-weight:500}
-.shipEditing #sidebar{padding:10px 19px 16px;min-height:0}
-#shipTools{position:relative}
-#shipMenu{display:grid;right:0;top:calc(100% + 6px);min-width:152px;background:#132e40}
-#shipMenu button{gap:10px;min-height:42px;padding-inline:12px;font-size:14px}
-#shipFooter{display:grid;grid-template-columns:1fr 1.07fr 1.07fr;gap:7px;padding:13px 13px;border-top:1px solid var(--line)}
-#shipFooter button{height:41px;border-radius:22px;min-width:0;font-size:13px;padding-inline:3px;gap:2px}
-#shipExport,#shipOnline{border:1px solid #c6dfee40}
-#shipOnline svg{height:13px;width:13px}
-@media(max-height:575px),(max-width:760px){
-  #shipAsk{margin:6px 10px 0}
-  .askEntry{padding-block:2px}
-  #shipParts{margin:6px 10px 0;padding:3px}
-  #shipParts button{padding:5px 0}
-}
-@media(max-width:509px),(max-width:760px) and (min-height:576px){
-  .shipEditing main.editing{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) clamp(300px,53dvh,462px)}
-  .shipEditing #drawer{grid-area:2/1;margin:0 8px max(8px,env(safe-area-inset-bottom))}
-  .shipEditing .drawerHeading{padding:5px 9px 5px 16px}
-  .shipEditing #sidebar{padding:6px 15px 15px}
-  #shipFooter{padding:9px 12px}
-}
-@media(min-width:510px) and (max-height:575px){
-  .shipEditing main.editing{grid-template-columns:minmax(0,1fr) clamp(256px,42vw,308px)}
-  .shipEditing #drawer{margin:6px 6px 6px 0}
-  .shipEditing .drawerHeading{padding:2px 6px 2px 13px}
-  .shipEditing #sidebar{padding:5px 12px 14px}
-  #shipFooter{padding:7px 9px}
-  #shipFooter button{height:35px;font-size:12px}
-}
-@media(max-width:650px) and (max-height:575px){
-  #shipOnline svg{display:none}
-  #shipFooter{gap:4px;padding-inline:6px}
-}
-
 /* Review has only pause, seek and skip. It never covers the text field. */
 html[data-live] body.compact #studyPanel:not([data-view=yard]),
 html[data-live] body.compact #studyPanel :is(#sightNav,#sightTools,#studyNext,#studyPrev){display:none}

@@ -69,9 +69,6 @@
   <section class="deck rail" aria-label="生成历史">
     <h3 class="archiveTitle" title="保存在当前浏览器，最新生成的船排在前面">生成历史 <span id="shipCount"></span></h3>
     <div id="lineup" aria-label="生成过的船只" role="group"></div>
-    <button id="shipAdjust" type="button" hidden title="局部调整" aria-label="局部调整" aria-controls="drawer">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m4 20 1.1-5L16.6 3.5a1.8 1.8 0 0 1 2.5 0l1.4 1.4a1.8 1.8 0 0 1 0 2.5L9 18.9 4 20ZM14.5 5.6l3.9 3.9M13 20h7"/></svg>
-    </button>
     <div class="batchActions">
       <button id="openFleet" class="text" disabled title="并排对照当时同一批生成的三艘船"><i data-i="compare"></i>对照</button>
       <button id="more" class="text" title="沿用描述，换个种子"><i data-i="shuffle"></i>换一批</button>
@@ -153,20 +150,6 @@
       <button id="go" class="gold" title="按描述生成"><span>生成</span></button>
     </div>
  </section>
- <aside id="drawer" aria-label="编辑面板" hidden>
-   <div class="row drawerHeading">
-     <h3 id="panelTitle" tabindex="-1">局部调整</h3>
-     <div id="shipTools" hidden>
-       <button id="shipMore" type="button" data-pop="shipMenu" aria-controls="shipMenu" aria-expanded="false" aria-label="更多船只操作" title="更多船只操作">
-         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>
-       </button>
-       <div id="shipMenu" role="group" aria-label="更多船只操作" class="popup" hidden>
-         <button type="button" data-ship="sight-design"><i data-i="flow"></i>设计推演</button>
-         <button type="button" data-ship="editor"><i data-i="tune"></i>完整编辑器</button>
-       </div>
-     </div>
-     <button data-tab="dream" title="收起面板" aria-label="收起面板"><i data-i="x"></i></button>
-   </div>
    <form id="shipAsk" hidden>
      <div class="askEntry">
        <i data-i="star"></i>
@@ -178,11 +161,10 @@
        <button type="button" id="editUndo" class="text" hidden>撤销</button>
      </div>
    </form>
-   <div id="shipParts" role="group" aria-label="调整部位" hidden>
-     <button type="button" data-part="hull">船体</button>
-     <button type="button" data-part="rig">桅帆</button>
-     <button type="button" data-part="deck">甲板</button>
-     <button type="button" data-part="paint">配色</button>
+ <aside id="drawer" aria-label="编辑面板" hidden>
+   <div class="row drawerHeading">
+     <h3 id="panelTitle" tabindex="-1">局部调整</h3>
+     <button data-tab="dream" title="收起面板" aria-label="收起面板"><i data-i="x"></i></button>
    </div>
    <div id="sidebar">
      <section id="settings" hidden>
@@ -208,11 +190,6 @@
        <div id="controls"></div>
      </section>
    </div>
-   <div id="shipFooter" hidden>
-     <button type="button" id="shipExport" title="下载当前版本的 GLB">导出 GLB</button>
-     <button type="button" id="shipOnline" title="在新标签页中用 Nova Editor 打开当前船只" aria-label="在线编辑">在线编辑<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7"><path d="M5 15 15 5M5 5h10v10"/></svg></button>
-     <button type="button" id="shipDone" class="gold">完成</button>
-   </div>
  </aside>
 </main>
 <dialog id="fleet" aria-label="同步三维对照">
@@ -237,9 +214,22 @@
   <p id="fleetStatus" role="status"></p>
 </dialog>
 <dialog id="dialog"><button id="close" aria-label="关闭"><i data-i="x"></i></button><h3>图像测量</h3>
-  <img id="refbig" alt="桅位、甲板和船底的测量线"><p>青线为测得的桅杆，金线为甲板和船底轮廓。船宽和看不见的结构由模型推断，可在「局部调整」修改。</p>
+  <img id="refbig" alt="桅位、甲板和船底的测量线"><p>青线为测得的桅杆，金线为甲板和船底轮廓。船宽和看不见的结构由模型推断，点击船体可修改尺寸。</p>
 </dialog>
 <div id="toast" role="status"></div>
+<div id="shipMenu" role="group" aria-label="船只操作" hidden>
+  <button id="shipOnline" type="button"><i data-i="external"></i>在线编辑</button>
+  <button id="shipRefit" type="button"><i data-i="star"></i>文字调整</button>
+  <button id="shipExport" type="button"><i data-i="download"></i>导出 GLB</button>
+  <button id="shipImport" type="button"><i data-i="folder"></i>打开设计</button>
+  <button id="shipDelete" type="button"><i data-i="trash"></i>删除记录</button>
+</div>
+<dialog id="deleteShip" aria-labelledby="deleteTitle">
+  <form method="dialog"><h3 id="deleteTitle">删除这艘船的记录？</h3>
+    <div><img id="deleteImage" alt=""><span id="deleteName"></span></div>
+    <footer><button value="cancel" autofocus>取消</button><button value="delete">删除</button></footer>
+  </form>
+</dialog>
 <script type="module" src="./app.js"></script>
 </body>
 </html>

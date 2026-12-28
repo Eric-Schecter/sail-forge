@@ -77,7 +77,7 @@ export function studio(host,withPose) {
   let object,angle='hero',center=vec(),dims=vec(),distance=1
   let width=0,height=0,frames=0
   const render=()=> {
-    floor.visible=cam.position.y>floor.position.y+.2
+    floor.visible=!!object&&cam.position.y>floor.position.y+.2
     if(withPose)withPose(()=>renderer.render(scene,cam))
     else renderer.render(scene,cam)
   }
@@ -139,7 +139,9 @@ export function studio(host,withPose) {
       scene.remove(object)
       destroy(object)
     }
-    object=group;scene.add(group)
+    object=group
+    if(!object){render();return}
+    scene.add(group)
     const bounds=new T.Box3().setFromObject(group,true)
     bounds.getCenter(center);bounds.getSize(dims)
     floor.position.y=bounds.min.y-.61

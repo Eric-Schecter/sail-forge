@@ -18,6 +18,7 @@ export function preview(host,withPose){
   const ctx=small.getContext('2d')
   const world=new T.Vector3()
   function portrait(object){
+    const parent=object.parent
     const vp=renderer.getViewport(new T.Vector4())
     const sc=renderer.getScissor(new T.Vector4())
     const before=renderer.getScissorTest()
@@ -52,6 +53,7 @@ export function preview(host,withPose){
       return small.toDataURL('image/png')
     }finally{
       scene.remove(object)
+      parent?.add(object)
       renderer.setViewport(vp)
       renderer.setScissor(sc)
       renderer.setScissorTest(before)

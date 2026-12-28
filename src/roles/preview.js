@@ -232,12 +232,13 @@ function studio(host,nova,fail,query){
     if(!yard?.cinematic||!yard.final||yard.stats.last?.t===1000)return
     return new Promise((resolve,reject)=>{
       function visibility(){
-        if(document.hidden||reduceMotion()){
-          // A hidden document may never get a RAF. Commit the same mesh
-          // immediately, without leaving generation controls locked.
+        if(reduceMotion()){
           yard.skip=true
           render()
-        }else schedule()
+        }else if(!document.hidden){
+          // Resume the remaining assembly on return instead of jumping to launch.
+          schedule()
+        }
       }
       yard.complete=error=>{
         document.removeEventListener('visibilitychange',visibility)
@@ -355,6 +356,16 @@ function studio(host,nova,fail,query){
   const observer=new ResizeObserver(resize)
   observer.observe(host)
   observer.observe(framing)
+  function clearShip(){
+    const previous=object
+    object=plan=partHint=null
+    fit=remaining=0
+    hintPending=false
+    // Invalidate queued draws and hit testing before disposing the mesh.
+    main.reset()
+    if(previous)destroy(previous)
+    sails.reset()
+  }
   async function show(group,preserve=false){
     const previous=object
     if(previous!==group){
@@ -420,7 +431,7 @@ function studio(host,nova,fail,query){
     await thumb.frame(size,size,full(ortho,group,size,size))
     return thumb.canvas.toDataURL('image/webp',.83)
   }
-  return {nova,show,portrait,view:{renderer:nova,cam,orbit,view,zoom,render,voyage,showStudy,finishYard,reduceMotion,sails,pick:main.pick,
+  return {nova,show,portrait,view:{renderer:nova,cam,orbit,view,zoom,render,clearShip,voyage,showStudy,finishYard,reduceMotion,sails,pick:main.pick,
     hitPart:main.hitPart,hintPart,screenCamera:shot,
     get water(){return plan},get study(){return study},
     hold(on){

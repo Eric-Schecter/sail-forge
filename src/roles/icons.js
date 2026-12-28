@@ -1,5 +1,7 @@
 import {icon as shared} from '../design/icons.js'
 const studio={
+  external:'M14 4h6v6m0-6L10 14m0-9H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5',
+  trash:'M3 6h18M9 6V3h6v3m-9 0 1 14h10l1-14m-8 4v6m4-6v6',
   "volume":"m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 20V12M3 7l9 5 9-5",
   "flow": "m2 7 10-5 10 5-10 5L2 7Zm0 5 10 5 10-5M2 17l10 5 10-5",
   "playFlow":"M6 4v16l13-8z",

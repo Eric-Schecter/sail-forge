@@ -2,7 +2,7 @@
 
 Design a historical sailing ship from a prompt or reference image, refine it in 3D, and export a textured GLB.
 
-**[Open SailForge ↗](https://eric-schecter.github.io/sail-forge/)**
+**[Open SailForge](https://eric-schecter.github.io/sail-forge/)**
 
 ### Build La Réale
 

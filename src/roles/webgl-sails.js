@@ -78,6 +78,7 @@ export function sailingFallback(host,query){
   }
   function tick(now){
     frame=null
+    if(!view.object)return
     sails.tick(now)
     if(sails.value){
       rig??=poseRig(view.object)
@@ -87,7 +88,11 @@ export function sailingFallback(host,query){
     view.render()
     if(sails.moving)frame=requestAnimationFrame(tick)
   }
-  Object.assign(view,{sails,withPose})
+  Object.assign(view,{sails,withPose,clearShip(){
+    release()
+    view.show(null)
+    sails.reset()
+  }})
   return {view,portrait,show(group,preserve){
     release()
     sails.reset()
