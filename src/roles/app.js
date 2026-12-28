@@ -786,7 +786,6 @@ function generateLabel(){
   if(!running||!study?.constructing)$('go').querySelector('span').textContent=running?'生成中':'生成'
   $('go').title=(batch.length===3?'生成三艘船':live?'生成一艘新船':batch[0].role?'生成 3 艘'+namesByRole[batch[0].role]:'生成 3 个方案')+' · Enter'
   if(live&&$('source').value==='hf2')$('go').title+=' · 首次使用会下载约 1.6 GB，浏览器可缓存'
-  if(glm)$('go').title+=' · 描述和参考图将发给智谱 GLM-4.6V-Flash'
 }
 function highlight(){
   fitBrief()
