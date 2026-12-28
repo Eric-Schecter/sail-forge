@@ -227,20 +227,14 @@ body.compact #dream:has(#prompt:focus){
 .watchHand{transform:rotate(var(--needle));filter:drop-shadow(0 0 3px #ffd18a)}
 .watchInfo{display:flex;align-items:baseline;gap:9px;white-space:nowrap;letter-spacing:.035em}
 .watchInfo time{color:#e1edf3;letter-spacing:0;min-width:4.2ch;text-align:right}
-.watchInfo b{color:#ffda95;font-weight:550;letter-spacing:0}
-.watchInfo b:empty{display:none}
 #designWatch[data-phase=reply] .watchDial{color:#a8e8e6}
-#designWatch[data-phase=field],#designWatch[data-small]{
+#designWatch[data-small]{
   top:auto;bottom:5px;transform:translateX(-50%);gap:4px;
   font-size:12px;padding:4px 12px 6px;border-radius:12px;
   background:linear-gradient(90deg,transparent,#081c2aca 17%,#081c2aca 83%,transparent)
 }
-#designWatch[data-phase=field] .watchDial{display:none}
-#designWatch[data-small]:not([data-phase=field]){display:flex;justify-content:center}
+#designWatch[data-small]{display:flex;justify-content:center}
 #designWatch[data-small] .watchDial{width:43px}
-.watchTrack{display:flex;width:100%;height:5px;gap:2px}
-.watchTrack i{flex:1;min-width:0;border-radius:1px;background:#c4dceb47}
-.watchTrack i.ready{background:#ffdb92;box-shadow:0 0 5px #e9b45e44}
 @media(prefers-reduced-motion:reduce){
   .watchHand{display:none}
 }

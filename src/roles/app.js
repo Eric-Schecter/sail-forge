@@ -997,6 +997,7 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
     const tasks=fresh&&batch&&requests.length===1?[0,1,2].map(variation=>({...requests[0],variation})):requests
     let captured=tasks.map(()=>[])
     const observe=i=>event=>{
+      if(constructing&&scope==='glm'&&!captured[i].length)designProgress?.('end')
       captured[i].push(event)
       flow.picked(i,event)
       if(stream)stream.accept(i,event)

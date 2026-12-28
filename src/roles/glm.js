@@ -142,19 +142,13 @@ export async function glmDesign(job,report){
             firstMs=performance.now()-start
             progress?.('reply')
           }
-          // Count ordered plan fields, not transport chunks or the number
-          // of meshes created when one sail specification expands into masts.
-          for(const field of parser.feed(message.text)){
-            progress?.('field',field[0])
-            await build(...field)
-          }
+          for(const field of parser.feed(message.text))await build(...field)
         }
       }
     }
     if(pending||!usage)throw invalid()
     const {summary,wings}=parser.finish()
     const responseMs=performance.now()-start
-    progress?.('field','wings')
     await accept('wings',wings)
     return {answer:summary,model:glmModel,program,choices,measured:!!reference?.valid,
       observations,recalled:!!note,questions:1,visual:+!!image,loadMs:0,
