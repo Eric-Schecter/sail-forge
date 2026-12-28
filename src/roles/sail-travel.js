@@ -5,6 +5,7 @@ const clamp=x=>min(1,max(0,x))
 
 // 0 = set, 1 = stowed. One clock for every panel and its running gear.
 // A second command just reverses this same path, including partway through.
+export const hoistSeconds=3.2
 export function sailDrive(wake,reduced){
   let value=0,target=0,last
   return {
@@ -18,7 +19,7 @@ export function sailDrive(wake,reduced){
     },
     tick(now){
       if(value===target)return
-      const step=reduced()?1:clamp((now-last)/3200)
+      const step=reduced()?1:clamp((now-last)/(1000*hoistSeconds))
       value=target?min(value+step,1):max(value-step,0)
       last=now
     }

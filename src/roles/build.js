@@ -11,7 +11,8 @@ import {bindBank} from './oar-drive.js'
 import {constructionLog} from './construction-log.js'
 import {surfaceProgram,surfaceBuilder} from './surface-program.js'
 import {verifiedLayout,deckPlan} from './refit-layout.js'
-export {binary,destroy} from '../generator.js'
+export {destroy} from '../generator.js'
+export {binary} from './export-motion.js'
 export function materials(p,form,battery){
   const m=palette(p.index)
   for(const [name,key] of Object.entries({hull:'wood',paint:'trim',red:'ink',canvas:'sail',rose:'sail',gold:'gilt'})){

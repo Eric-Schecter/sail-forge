@@ -36,7 +36,6 @@ export function destroy(group){
   for(const mat of mats)mat.dispose()
 }
 
-export async function binary(group) {
-  // Textures are embedded. A snapshot of the group is all that goes to the exporter.
-  return new GLTFExporter().parseAsync(group,{binary:true,onlyVisible:true})
+export async function binary(group,animations=[]) {
+  return new GLTFExporter().parseAsync(group,{binary:true,onlyVisible:true,animations})
 }
