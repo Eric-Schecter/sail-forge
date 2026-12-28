@@ -1,36 +1,12 @@
-import {AnimationClip,BufferAttribute,NumberKeyframeTrack,Quaternion,QuaternionKeyframeTrack,
-  Vector3,VectorKeyframeTrack} from 'three'
+import {AnimationClip,BufferAttribute,NumberKeyframeTrack,Vector3} from 'three'
 import {binary as encode} from '../generator.js'
 import {animateOars} from './export-oars.js'
 import {poseRig} from './sail-pose.js'
 import {hoistSeconds} from './sail-travel.js'
-import {follow,probes} from './sea-pose.js'
 
 const {sin,cos,PI}=Math
 const tau=2*PI
 const timeline=(duration,steps)=>Float32Array.from({length:steps+1},(_,i)=>duration*i/steps)
-
-// Sample an exactly periodic sea with the same waterline stations and
-// orientation solver as the live preview. Leave course and speed to the
-// receiving scene so replay never jumps back by a ship length.
-function passage(group,times){
-  const plan=group.userData.pelagos,stations=probes(plan)
-  const height=Math.min(.56,plan.beam*.06,plan.length*.011)
-  const position=[],rotation=[],q=new Quaternion()
-  let phase=0
-  const sea={sampleOceanBatch:points=>points.map(([x,z])=>({
-    height:height*(sin(2*phase-(3*x+5*z)/plan.length)
-      +.48*sin(3*phase+(7*x-4*z)/plan.length+.85))
-  }))}
-  for(let i=0;i<times.length;i++){
-    phase=tau*(i%(times.length-1))/(times.length-1)
-    const {world,heave}=follow(sea,stations,1,0)
-    position.push(.42*height*sin(2*phase+.6),heave,0)
-    rotation.push(...q.setFromRotationMatrix(world).normalize().toArray())
-  }
-  return [new VectorKeyframeTrack(group.uuid+'.position',times,position),
-    new QuaternionKeyframeTrack(group.uuid+'.quaternion',times,rotation)]
-}
 
 // Two spatial modes of a travelling wave. Their sine/cosine weights can
 // play indefinitely without baking a mesh for each frame of the wind.
@@ -49,10 +25,7 @@ function breeze(panels){
   return angle=>(r,i,v)=>{
     const u=i%(r.nx+1)/r.nx,h=Math.floor(i/(r.nx+1))/r.ny
     const {axis,width,size,phase}=cuts.get(r)
-    if(r.kind==='flag'){
-      const p=angle+phase-7.6*u-.85*h
-      return v.set(0,.045*width*u*cos(p),.105*width*u*sin(p))
-    }
+    if(r.kind==='flag')return v.set(0,0,0)
     const square=r.kind==='square'
     if(!h||h===1&&(!square||!u||u===1))return v.set(0,0,0)
     const wave=angle-phase-4.08*h-2.4*u,span=sin(PI*u),drop=sin(PI*h)
@@ -99,7 +72,7 @@ function clothTracks(source,copy,clips){
   try{
     for(let i=1;i<=steps;i++)sample(i/steps)
     sample(0,0);sample(0,1)
-    const times=timeline(hoistSeconds,steps)
+    const times=timeline(hoistSeconds,steps),clock=timeline(10.2,240)
     for(const {rest,node,targets} of parts){
       if(!targets.length)continue
       const geometry=node.geometry=rest.clone()
@@ -115,8 +88,7 @@ function clothTracks(source,copy,clips){
         clips.RaiseSails.push(weights(times,({t},i)=>+(i<steps&&t===(steps-i)/steps)))
       }
       if(targets.some(r=>!r.t)){
-        const clock=clips.Sailing[0].times
-        clips.Sailing.push(weights(clock,({mode},i,n)=>{
+        clips.SailWind.push(weights(clock,({mode},i,n)=>{
           if(mode===undefined)return 0
           const phase=tau*(i%n)/n
           const strength=.84+.16*sin(phase*2)
@@ -142,7 +114,7 @@ function bakeClip([name,tracks]){
 export async function binary(source){
   if(!source.userData.pelagos)return encode(source)
   const copy=source.clone(true)
-  const clips={Sailing:passage(copy,timeline(10.2,240)),RaiseSails:[],LowerSails:[]}
+  const clips={SailWind:[],RaiseSails:[],LowerSails:[]}
   clothTracks(source,copy,clips)
   clips.Rowing=animateOars(source,copy)
   const animations=Object.entries(clips).filter(([,tracks])=>tracks.length).map(bakeClip)

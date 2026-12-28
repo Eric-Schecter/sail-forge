@@ -40,6 +40,7 @@ async function check(plan,expected){
   for(const clip of doc.animations){
     if(clip.name==='Rowing')assert.equal(clip.channels.length,2*plan.deck.oars)
     for(const {target,sampler} of clip.channels){
+      if(clip.name==='SailWind')assert.equal(target.path,'weights')
       const {input,output}=clip.samplers[sampler],t=samples(input),v=samples(output)
       const stride=v.length/t.length
       assert(t[0]===0&&t.at(-1)>0&&Number.isInteger(stride))
@@ -55,11 +56,11 @@ async function check(plan,expected){
   console.log('PASS',expected.join(' / '),stats.triangles,'triangles',bytes.byteLength,'bytes')
 }
 
-const sails=['Sailing','RaiseSails','LowerSails']
+const sails=['SailWind','RaiseSails','LowerSails']
 const galley=plain()
 galley.deck.oars=16
 galley.rig.masts=[makeMast(20,55,'lateen'),makeMast(65,82,'lateen')]
 await check(galley,[...sails,'Rowing'])
 await check(plain(),sails)
 galley.rig.masts=[]
-await check(galley,['Sailing','Rowing'])
+await check(galley,['Rowing'])
