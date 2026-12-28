@@ -23,7 +23,7 @@ import {yardLight} from './yard-light.js'
 import {nightRig,lightShip} from './night.js'
 import moonlight from './night.wgsl?raw'
 
-const lights=copySceneLights([
+export const lights=copySceneLights([
   {id:'sun',direction:[46,65,39],color:[1,.823,.63],intensity:2.66},
   {id:'rim',direction:[-27,32,-48],color:[1,.68,.37],intensity:2.22},
   {id:'sky',direction:[-28,14,18],color:[.58,.79,1],intensity:.9},
@@ -49,7 +49,7 @@ const passes=[{program:-1,ms:true}]
 const version='Nova Render '+sdkVersion
 const shaderURL='nova/model.json'
 const clear=[0,0,0,0]
-function toNova(camera){
+export function toNova(camera){
   const position=camera.position.clone()
   const orthographic=camera.isOrthographicCamera
   if(orthographic)position.add(new Vector3((camera.left+camera.right)*.5,(camera.top+camera.bottom)*.5,0).applyQuaternion(camera.quaternion))
@@ -67,6 +67,22 @@ function clayRecords(records){
     result.set([0,0,.00024,.00024],i+44)
   }
   return result
+}
+
+export function recordYard(stats,work){
+  stats.slip=work?.vacant?work.works:0
+  stats.yard=work&&!work.vacant?{t:work.t,model:work.model,works:work.works,draws:work.ranges.length}:null
+  if(work?.stats){
+    const r=work.stats
+    if(!r.frames)r.first=stats.yard
+    if(work.cinematic){
+      const now=performance.now()
+      r.started??=now
+      r.ended=now
+      r.night=Math.max(r.night||0,work.light?.night||0)
+    }
+    r.last=stats.yard;r.frames++
+  }
 }
 
 export async function novaDevice(){
@@ -440,19 +456,7 @@ export async function novaDevice(){
         }:null
         stats.departure=dry?motion.gain:null
         stats.lanterns=motion?.lamps?.length/4||0
-        stats.slip=work?.vacant?work.works:0
-        stats.yard=work&&!work.vacant?{t:work.t,model:work.model,works:work.works,draws:work.ranges.length}:null
-        if(work?.stats){
-          const r=work.stats
-          if(!r.frames)r.first=stats.yard
-          if(work.cinematic){
-            const now=performance.now()
-            r.started??=now
-            r.ended=now
-            r.night=Math.max(r.night||0,work.light?.night||0)
-          }
-          r.last=stats.yard;r.frames++
-        }
+        recordYard(stats,work)
       }
       jobs[0].presented?.(motion?.world)
       stats.frames++;stats[label]=(stats[label]||0)+1;stats.triangles=triangles

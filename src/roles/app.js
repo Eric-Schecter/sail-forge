@@ -181,11 +181,11 @@ $('dream').inert=true
 $('wait').textContent='正在启动三维预览…'
 const {nova,view,show,portrait}=await preview($('viewer'),showError,query)
 $('dream').inert=false
-if(nova)document.title=document.title+' · Nova WebGPU'
+if(nova)document.title=document.title+' · Nova '+nova.stats.api
 const scenes=$$('#sceneSwitch [data-scene]')
 $('sceneSwitch').hidden=!nova
-const engine=nova?nova.stats.engine+' · WebGPU · 4× MSAA':'Three.js · WebGL 2 兼容模式'
-if($('viewer').dataset.fallback)toast('当前浏览器无法启用 WebGPU，已使用 WebGL 兼容模式')
+const engine=nova?nova.stats.engine+' · '+nova.stats.api+(nova.stats.samples>1?' · '+nova.stats.samples+'× MSAA':''):'Three.js · WebGL 2 兼容模式'
+if(!nova)toast('已切换至基础预览，海洋场景不可用')
 const compare=comparison({nova,select:i=>{if(!dirty||i!==selected)choose(i)},nameFor,fail:showError,save})
 const flow=processPlayer({nova,view,nameFor,select:i=>choose(i),fail:showError})
 const study=nova&&sceneStudy({nova,view,fail:showError,yardMode,edit:(p,resume)=>{
@@ -1320,7 +1320,7 @@ start().then(async()=>{
     }
   }
   if(query.has('scene')||query.has('ocean')){
-    if(!nova&&entryScene!=='dock'){toast('海洋场景需要支持 WebGPU 的浏览器');return}
+    if(!nova&&entryScene!=='dock')return
     if(!yardEntry&&(!live||derived?.cached))await setScene(entryScene)
   }else if((replay&&!replay.sets)||query.has('fleet'))$('openFleet').click()
   if(yardEntry)await study.timeLapse()

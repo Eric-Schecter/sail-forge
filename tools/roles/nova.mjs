@@ -10,7 +10,7 @@ const sdk=dirname(fileURLToPath(import.meta.resolve('@nova/render-web/package.js
 const read=f=>readFileSync(join(sdk,f),'utf8')
 const manifest=JSON.parse(read('assets/manifest.json'))
 const {version,sourceCommit}=manifest
-if(version!=='0.11.0'||sourceCommit!=='9dbfe367fb240bae11a638b9b46011af6d693be3'||manifest.sourceDirty)
+if(version!=='0.11.1'||sourceCommit!=='ecb5525d83c67e7e80521d390d3ac502bf66356f'||manifest.sourceDirty)
   throw Error('Check the pinned Nova Web SDK revision before building the shipyard')
 function program(name){
   const source=read('assets/'+name)
@@ -27,7 +27,7 @@ export const novaNotices=[
   'Nova Render Web '+version+' / @nova/render-web / UNLICENSED',
   'https://github.com/Eric-Schecter/nova-render/releases/tag/v'+version,
   'Revision '+sourceCommit+'. No open-source license is provided. Local evaluation build.',
-  'Includes Nova ModelView, directional and local-light forward PBR, OceanPass, OceanWaves and precompiled WGSL.',
+  'Includes Nova ModelView, directional and local-light forward PBR, OceanPass, OceanWaves and precompiled WGSL and WebGL 2 GLSL.',
   ...['AgX-LICENSE.txt','FXAA-NOTICE.txt','SMAA-LICENSE.txt'].map(f=>read('licenses/'+f)),
 ].join('\n\n')
 export function novaModules(){
@@ -36,6 +36,7 @@ export function novaModules(){
     name:'pelagos-nova-modules',
     enforce:'pre',
     resolveId(id){
+      if(id==='nova-glsl')return '\0nova-glsl'
       if(id.startsWith('nova-core/'))return root+id.slice(10)
     }
   }
@@ -46,7 +47,27 @@ export function novaPlugin(){
   return {
     ...novaModules(),
     name:'pelagos-nova-offline',
+    load(id){
+      if(id==='\0nova-glsl')return 'export const model='+JSON.stringify(program('model-webgl2.json'))+
+        ';export const water='+JSON.stringify(program('ocean-webgl2.json'))
+    },
     transform(code,id){
+      if(normalizePath(id)===root+'WebGL2Ocean.js'){
+        const end='blit(null, gl.COLOR_BUFFER_BIT)'
+        if(!code.includes(end))throw Error('Check Nova GL depth snapshot')
+        return {code:code.replace(end,end+';return scene.snapshot.texture'),map:null}
+      }
+      // Expose the same vertex spans for yard assembly, sail and oar updates
+      // in the GL color and shadow passes. Keep SDK shader code unchanged.
+      if(normalizePath(id)===root+'WebGL2Model.js'){
+        const draw='gl.drawArrays(gl.TRIANGLES, 0, model.count)'
+        if(!code.includes(draw)||!code.includes('return { vao, count, textures }'))throw Error('Check Nova GL layout')
+        return {code:code.replace("gl.bindBuffer(gl.ARRAY_BUFFER, own('Buffer'))",
+          "const buffer=own('Buffer');gl.bindBuffer(gl.ARRAY_BUFFER,buffer)")
+          .replace('return { vao, count, textures }','return { vao, count, textures, buffer }')
+          .replace(draw,'if(model.spans){for(const r of model.spans)gl.drawArrays(gl.TRIANGLES,r.firstVertex,r.vertexCount)}else '+draw)
+          .replace('setModel(data) {','get ship(){return model},setModel(data) {'),map:null}
+      }
       if(normalizePath(id)===root+'OceanPass.js'){
         if(!code.includes('fetch(url)'))throw Error('Nova OceanPass shader resolver changed')
         sea=true

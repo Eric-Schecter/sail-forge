@@ -3,6 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {angles} from '../studio.js'
 import {destroy} from './build.js'
 import {sailingFallback} from './webgl-sails.js'
+import {novaGL} from './nova-gl.js'
 import {novaDevice} from './nova.js'
 import {yardShot,launchPose,smooth} from './yard-sequence.js'
 import {sailDrive} from './sail-travel.js'
@@ -552,7 +553,7 @@ function studio(host,nova,fail,query){
     return thumb.canvas.toDataURL('image/webp',.83)
   }
   return {nova,show,portrait,view:{renderer:nova,cam,orbit,view,zoom,render,clearShip,voyage,showStudy,finishYard,reduceMotion,sails,pick:main.pick,
-    hitPart:main.hitPart,hintPart,screenCamera:shot,localEye,
+    withPose:main.withPose,hitPart:main.hitPart,hintPart,screenCamera:shot,localEye,
     get water(){return plan},get study(){return study},
     hold(on){
       if(holding===on)return
@@ -576,9 +577,21 @@ export async function preview(host,fail,query){
       nova?.dispose()
       host.replaceChildren()
       if(mode==='nova')throw error
-      console.warn('Nova WebGPU unavailable',error)
+      if(navigator.gpu)console.warn('Nova WebGPU unavailable',error)
       host.dataset.fallback=error.message
     }
+  }
+  let gl
+  try{
+    gl=novaGL()
+    const result=studio(host,gl,fail,query)
+    host.dataset.renderer='nova-webgl'
+    return result
+  }catch(error){
+    gl?.dispose()
+    host.replaceChildren()
+    console.warn('Nova WebGL 2 unavailable',error)
+    if(mode==='webgl')throw error
   }
   document.getElementById('framing').append(host)
   host.dataset.renderer='webgl'

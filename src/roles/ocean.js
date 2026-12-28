@@ -62,20 +62,8 @@ const copyDepth=`
   return min(min(textureLoad(src,q,0),textureLoad(src,q,1)),min(textureLoad(src,q,2),textureLoad(src,q,3)));
 }`
 
-export function oceanTrial(device,stats){
-  const ocean=createOceanPass(device,{shaderDirectory:'nova/'})
-  const module=device.createShaderModule({label:'Pelagos · hull coverage',code:copyDepth})
-  const pipeline=device.createRenderPipelineAsync({
-    label:'Pelagos · 4× hull depth',layout:'auto',vertex:{module,entryPoint:'vs'},
-    fragment:{module,entryPoint:'fs',targets:[{format:'r32float'}]}
-  })
-  let state,stations,profile,depthTexture,snapshot,bind,resolve
-  function release(){
-    if(ocean.enabled)ocean.setOcean({enabled:false})
-    snapshot?.destroy()
-    depthTexture=snapshot=bind=profile=state=stations=null
-    stats.atSea=false
-  }
+export function seaSampler(ocean,stats){
+  let state,stations,profile
   function sample(frame){
     const p=weatherFor(frame.weather)
     if(state?.plan!==frame.plan||profile!==p||state?.quality!==frame.quality){
@@ -97,6 +85,27 @@ export function oceanTrial(device,stats){
     return {world,gain,night:p===weather.night,plan:frame.plan,lights:p.lights,exposure:p.exposure,wind:p.water.windSpeed,height:state.height,
       time:frame.time,direction:p.water.windDirection,surface:points=>ocean.sampleOceanBatch(points)}
   }
+  sample.reset=()=>{state=stations=profile=null}
+  sample.points=()=>stations.points
+  return sample
+}
+
+export function oceanTrial(device,stats){
+  const ocean=createOceanPass(device,{shaderDirectory:'nova/'})
+  const module=device.createShaderModule({label:'Pelagos · hull coverage',code:copyDepth})
+  const pipeline=device.createRenderPipelineAsync({
+    label:'Pelagos · 4× hull depth',layout:'auto',vertex:{module,entryPoint:'vs'},
+    fragment:{module,entryPoint:'fs',targets:[{format:'r32float'}]}
+  })
+  let depthTexture,snapshot,bind,resolve
+  function release(){
+    if(ocean.enabled)ocean.setOcean({enabled:false})
+    snapshot?.destroy()
+    depthTexture=snapshot=bind=null
+    sample.reset()
+    stats.atSea=false
+  }
+  const sample=seaSampler(ocean,stats)
   async function prepare({ms,depth,color,camera,model,environment}){
     resolve=await pipeline
     if(depthTexture!==depth){
@@ -106,9 +115,9 @@ export function oceanTrial(device,stats){
       bind=device.createBindGroup({layout:resolve.getBindGroupLayout(0),entries:[{binding:0,resource:depth.createView()}]})
       depthTexture=depth
     }
-    if(profile===weather.night)camera={...camera,exposure:.115}
+    if(stats.motion.weather==='night')camera={...camera,exposure:.115}
     await ocean.prepare({color:ms,depth,depthSource:snapshot,resolveTarget:color,camera,model,environment,
-      hdr:true,sky:true,light:{...profile.lights[0],castShadow:true},shadows:{softness:1.15}})
+      hdr:true,sky:true,light:{...weatherFor(stats.motion.weather).lights[0],castShadow:true},shadows:{softness:1.15}})
     return snapshot
   }
   function encode(encoder,timestamps){
@@ -120,6 +129,7 @@ export function oceanTrial(device,stats){
     stats.oceanFrames=(stats.oceanFrames||0)+1
   }
   async function verify(){
+    const stations={points:sample.points()}
     const cpu=ocean.sampleOceanBatch(stations.points)
     const gpu=await ocean.sampleOceanGPU(stations.points)
     return {cpu,gpu,points:stations.points,features:ocean.getOceanCapabilities(),settings:ocean.getOceanSettings()}

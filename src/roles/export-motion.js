@@ -10,7 +10,7 @@ const timeline=(duration,steps)=>Float32Array.from({length:steps+1},(_,i)=>durat
 
 // Two spatial modes of a travelling wave. Their sine/cosine weights can
 // play indefinitely without baking a mesh for each frame of the wind.
-function breeze(panels){
+export function breeze(panels){
   const cuts=new Map()
   for(const r of panels){
     const point=i=>new Vector3().fromArray(r.from,3*(r.first+i))
