@@ -75,7 +75,7 @@ function imageData(image){
 }
 
 export async function glmDesign(job,report){
-  const {image,reference,prompt,observe,flush,locks,current,variation,note}=job
+  const {image,reference,prompt,observe,flush,locks,current,variation,note,progress}=job
   const start=performance.now(),parser=shipFields(),choices=[],program={}
   const {fixed,rig,tiers}=orders(prompt)
   if(locks?.rig)fixed.count=countWords[current.rig.masts.length]
@@ -119,10 +119,11 @@ export async function glmDesign(job,report){
   const timer=setTimeout(()=>abort.abort(),125000)
   try{
     const endpoint=document.documentElement.dataset.designApi||'/api/glm'
+    const body=JSON.stringify({prompt,image:image?imageData(image):undefined,measured,evidence,fixed,
+      variation,caption:note?.caption})
+    progress?.('request')
     const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
-      credentials:'omit',redirect:'error',signal:abort.signal,
-      body:JSON.stringify({prompt,image:image?imageData(image):undefined,measured,evidence,fixed,
-        variation,caption:note?.caption})})
+      credentials:'omit',redirect:'error',signal:abort.signal,body})
     if(!res.ok)throw Error((await res.json().catch(()=>null))?.error||'智谱设计服务未就绪。')
     let pending=''
     for await(const piece of res.body.pipeThrough(new TextDecoderStream())){
@@ -137,14 +138,23 @@ export async function glmDesign(job,report){
           usage=message.usage??{}
         }else{
           if(usage||typeof message.text!=='string')throw invalid()
-          firstMs??=performance.now()-start
-          for(const field of parser.feed(message.text))await build(...field)
+          if(firstMs==null&&message.text){
+            firstMs=performance.now()-start
+            progress?.('reply')
+          }
+          // Count ordered plan fields, not transport chunks or the number
+          // of meshes created when one sail specification expands into masts.
+          for(const field of parser.feed(message.text)){
+            progress?.('field',field[0])
+            await build(...field)
+          }
         }
       }
     }
     if(pending||!usage)throw invalid()
     const {summary,wings}=parser.finish()
     const responseMs=performance.now()-start
+    progress?.('field','wings')
     await accept('wings',wings)
     return {answer:summary,model:glmModel,program,choices,measured:!!reference?.valid,
       observations,recalled:!!note,questions:1,visual:+!!image,loadMs:0,
@@ -152,5 +162,5 @@ export async function glmDesign(job,report){
   }catch(e){
     if(abort.signal.aborted)throw Error('等待智谱返回设计超时，请稍后重试。')
     throw e
-  }finally{clearTimeout(timer);abort.abort()}
+  }finally{clearTimeout(timer);abort.abort();progress?.('end')}
 }

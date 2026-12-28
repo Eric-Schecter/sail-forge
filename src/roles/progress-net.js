@@ -1,4 +1,5 @@
 import {fields} from './planning.js'
+import {fields as designFields} from './design-fields.js'
 import {describeKey,describeValue,numeric} from './trace-data.js'
 import {layerNames} from './decoder-view.js'
 
@@ -7,6 +8,53 @@ const ranges=[[0,4],[4,9],[9,12],[12,17],[17,20],[20,24],[24,28]]
 const stepsOf=(s,name)=>s.steps.map((event,i)=>({event,n:i+1})).filter(x=>x.event.key===name)
 const positive=n=>Number.isInteger(n)&&n>0
 const buildKeys=['船壳','甲板','装备','桅帆']
+
+// A chronometer measures elapsed request time, never estimated completion.
+// The graduated scale counts the ordered fields usable by the loft, including
+// explicit user overrides and any dimensions inferred from the reference.
+export function designWatch(root){
+  const label=root.querySelector('[role=status]'),time=root.querySelector('time')
+  const count=root.querySelector('b'),track=root.querySelector('[role=progressbar]')
+  const total=designFields.length
+  track.setAttribute('aria-valuemax',total)
+  const ticks=designFields.map(()=>track.appendChild(document.createElement('i')))
+  let start,timer
+  function tick(){
+    const seconds=(performance.now()-start)/1000
+    time.textContent=seconds.toFixed(1)+' s'
+    if(track.hidden)root.style.setProperty('--needle',seconds*36+'deg')
+  }
+  return (phase,key)=>{
+    if(phase==='end'){
+      clearInterval(timer)
+      root.hidden=true
+      return
+    }
+    root.dataset.phase=phase
+    if(phase==='request'){
+      clearInterval(timer)
+      start=performance.now()
+      count.textContent=''
+      label.textContent='等待 AI'
+      track.hidden=true
+      track.removeAttribute('aria-valuenow')
+      for(const tick of ticks)tick.classList.remove('ready')
+      root.hidden=false
+      tick()
+      timer=setInterval(tick,100)
+    }else if(phase==='reply'){
+      label.textContent='接收图纸'
+    }else if(phase==='field'){
+      const n=designFields.indexOf(key)+1
+      if(!n)return
+      if(track.hidden)label.textContent='图纸参数'
+      track.hidden=false
+      ticks[n-1].classList.add('ready')
+      track.setAttribute('aria-valuenow',n)
+      count.textContent=n+' / '+total
+    }
+  }
+}
 const node=(label,stage,n,current=false,extra={})=>({label,stage,n,current,...extra})
 
 // A navigation graph, not model weights. In particular, never consult a

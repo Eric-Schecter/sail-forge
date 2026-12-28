@@ -15,6 +15,7 @@ import {oarRequest} from '../design/rowing.js'
 import {author} from './author.js'
 import {architect,splitDesigns} from './architect.js'
 import {glmDesign} from './glm.js'
+import {designWatch} from './progress-net.js'
 import {notebook,subject} from './notebook.js'
 import {sketch,sketchSteps} from './structure.js'
 import {liveSession,displayTurn} from './live-session.js'
@@ -193,6 +194,7 @@ const study=nova&&sceneStudy({nova,view,fail:showError,yardMode,edit:(p,resume)=
   update(p,{preserve:'orbit',resume})
 }})
 const compact=()=>document.body.classList.contains('compact')
+const designProgress=glm?designWatch($('designWatch')):undefined
 let editing=null,strip
 // Attachments belong to the next request. Adjustments belong to the
 // selected ship and must leave that request (including its image) intact.
@@ -604,7 +606,14 @@ document.addEventListener('focusin',ev=>{
 function fitBrief(){
   const field=$('prompt')
   $('clear').hidden=!field.value
-  if(compact())return
+  if(compact()){
+    if(document.activeElement===field){
+      const style=$('dream').style
+      style.removeProperty('--brief-content')
+      style.setProperty('--brief-content',field.scrollHeight+'px')
+    }
+    return
+  }
   field.style.height='auto'
   field.style.height=field.scrollHeight+'px'
 }
@@ -612,6 +621,7 @@ let priorWidth=0
 new ResizeObserver(([entry])=>{
   if(entry.contentRect.width!==priorWidth){priorWidth=entry.contentRect.width;fitBrief()}
 }).observe($('prompt'))
+$('prompt').onfocus=fitBrief
 $('prompt').onblur=()=>{
   if(compact())$('prompt').scrollTop=0
 }
@@ -997,7 +1007,8 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
       const i=tasks.indexOf(task)
       return {...settings(task),observe:observe(i),flush:stream?.flush,onName:name=>stream?.named(i,name)}
     }
-    const inline=!!study&&(rebuild||$('autoProcess').checked)&&!query.has('process')&&!document.body.hasAttribute('data-process')
+    const separateProcess=query.has('process')||document.body.hasAttribute('data-process')
+    const inline=!!study&&(rebuild||$('autoProcess').checked)&&!separateProcess
     const streaming=live&&inline&&(fresh||scope!=='light')&&!(initial&&query.get('study')==='yard')
     // Restoring the catalogue and opening the lightweight starter should
     // not send a new ship down the slip. A new brief always starts here.
@@ -1027,7 +1038,9 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
           loadingModel:scope!=='light'&&scope!=='glm'&&!reusesModel(scope)})
         if(streaming)document.body.removeAttribute('data-opening')
       }
-      if(!initial)flow.begin(opts)
+      // WebGL has no Nova construction scene. Keep the compact wait meter
+      // visible instead of covering it with the legacy process dialog.
+      if(!initial)flow.begin({...opts,inline:inline||glm&&!study&&compact()&&!separateProcess})
       refresh()
     }
     const signature=(fresh||open)?JSON.stringify([seed,wide,!!note,locks.rig?current.rig.masts.length:null]):null
@@ -1045,8 +1058,11 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
               flow.status(i,m);study?.status(i,m,loading)
             }
             if(fresh||open)report('构思新船')
-            if(scope==='glm')values.push(await glmDesign({...base(task),image},report))
-            else if(open)values.push(await architect({...base(task),image},scope,report,values))
+            if(scope==='glm'){
+              // Leave the ship visible during later requests in a batch.
+              $('designWatch').toggleAttribute('data-small',!constructing||i>0)
+              values.push(await glmDesign({...base(task),image,progress:designProgress},report))
+            }else if(open)values.push(await architect({...base(task),image},scope,report,values))
             else if(fresh)values.push(await author(base(task),scope,report,values))
             else values.push(await interpret({prompt:task.prompt,image:sourceCanvas,source:scope,report,observe:observe(i),
               readIdentity:readIdentity(task.prompt,reference),

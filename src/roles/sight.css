@@ -157,6 +157,9 @@ body.clean #sightNodes,body:not(.sight) #sightNodes{display:none}
 /* Keep the normal creation surface independent of the inspection toolbar. */
 #briefMore,#briefFinish,.sight #studyPanel #sightPlayer #briefFinish{display:none}
 body.compact #dream{
+  /* Only reserve the collapsed row in the grid measured by the 3D camera. */
+  --brief-row:40px;--brief-height:36px;--brief-limit:132px;
+  margin-top:min(0px,calc(var(--brief-row) - var(--brief-height)));
   visibility:visible;display:grid;grid-template-columns:auto minmax(0,1fr) auto;
   align-items:center;gap:0 8px;width:min(590px,calc(100% - 32px));padding:6px 7px 6px 8px;
   background:#0b2132ed;border:1px solid #bddcee42;
@@ -165,6 +168,9 @@ body.compact #dream{
 }
 body.compact.clean #dream{visibility:hidden}
 body.compact #dream:focus-within{border-color:#f5cd87a6}
+body.compact #dream:has(#prompt:focus){
+  --brief-height:clamp(36px,calc(var(--brief-content,24px) + 12px),var(--brief-limit))
+}
 .compact #dream :is(#ref,#refNote,#message){grid-column:1/-1;margin:3px 9px 8px}
 .compact #dream:has(#ref:not([hidden]),#refNote:not([hidden]),#message:not(:empty)){border-radius:20px}
 #refNote{display:flex;align-items:center;gap:7px;min-width:0;color:var(--pale);font-size:12px}
@@ -176,16 +182,20 @@ body.compact #dream:focus-within{border-color:#f5cd87a6}
 @media(max-width:504px){#ref{flex-wrap:wrap}#ref #recognition{flex-basis:calc(100% - 120px)}}
 .compact #dream .actions{display:contents}
 .compact #dream .actions>:not(#go){display:none}
-.compact #dream .entry{min-width:0;align-items:center}
-/* Keep the ship's framing independent of the number of lines in the brief. */
+.compact #dream .entry{min-width:0;align-items:flex-end}
+.compact #dream :is(#briefMore,#go){align-self:end}
 .compact #prompt{
-  min-height:36px;max-height:36px;line-height:36px;padding:0 2px;
+  min-height:var(--brief-height);max-height:var(--brief-height);line-height:36px;padding:0 2px;
   overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain;
   font-size:16px;letter-spacing:.02em;scrollbar-width:thin;caret-color:var(--glow)
 }
+.compact #prompt:focus{
+  line-height:24px;margin-block:6px;
+  min-height:calc(var(--brief-height) - 12px);max-height:calc(var(--brief-height) - 12px)
+}
 .compact #prompt:placeholder-shown{overflow:hidden}
 .compact #prompt::placeholder{color:#bdd0dc;white-space:nowrap;text-overflow:ellipsis}
-.compact #dream #clear{flex:none;padding:5px;opacity:.72}
+.compact #dream #clear{flex:none;height:36px;padding:5px;opacity:.72}
 .compact #dream #clear:hover{opacity:1}
 .compact #dream #go{
   min-width:82px;height:40px;padding:0 20px;margin:0;
@@ -200,6 +210,40 @@ body.compact #dream:focus-within{border-color:#f5cd87a6}
 .compact #briefMore svg{width:22px;height:22px}
 .compact #briefMore:hover{background:#efd0a11f;color:var(--glow)}
 .compact #dream:has(#drop.drag){border:1px dashed var(--glow)}
+
+/* The dial floats over the empty slip. Once a ship is being built, the
+   readout sits in the margin without resizing the camera's clear area. */
+#designWatch{
+  position:absolute;z-index:3;left:50%;top:29%;transform:translate(-50%,-50%);
+  display:grid;justify-items:center;gap:6px;width:min(220px,94%);
+  pointer-events:none;color:#ffda95;font-size:13px;font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 4px #031523;user-select:none
+}
+#designWatch[hidden],#designWatch [hidden],body.clean #designWatch{display:none!important}
+.watchDial{
+  width:clamp(105px,23vh,182px);max-width:100%;height:auto;
+  filter:drop-shadow(0 2px 5px #07162770)
+}
+.watchHand{transform:rotate(var(--needle));filter:drop-shadow(0 0 3px #ffd18a)}
+.watchInfo{display:flex;align-items:baseline;gap:9px;white-space:nowrap;letter-spacing:.035em}
+.watchInfo time{color:#e1edf3;letter-spacing:0;min-width:4.2ch;text-align:right}
+.watchInfo b{color:#ffda95;font-weight:550;letter-spacing:0}
+.watchInfo b:empty{display:none}
+#designWatch[data-phase=reply] .watchDial{color:#a8e8e6}
+#designWatch[data-phase=field],#designWatch[data-small]{
+  top:auto;bottom:5px;transform:translateX(-50%);gap:4px;
+  font-size:12px;padding:4px 12px 6px;border-radius:12px;
+  background:linear-gradient(90deg,transparent,#081c2aca 17%,#081c2aca 83%,transparent)
+}
+#designWatch[data-phase=field] .watchDial{display:none}
+#designWatch[data-small]:not([data-phase=field]){display:flex;justify-content:center}
+#designWatch[data-small] .watchDial{width:43px}
+.watchTrack{display:flex;width:100%;height:5px;gap:2px}
+.watchTrack i{flex:1;min-width:0;border-radius:1px;background:#c4dceb47}
+.watchTrack i.ready{background:#ffdb92;box-shadow:0 0 5px #e9b45e44}
+@media(prefers-reduced-motion:reduce){
+  .watchHand{display:none}
+}
 
 /* Per-ship actions stay separate from the thumbnail selection target. */
 .shipSlot{display:contents}
@@ -253,7 +297,13 @@ html[data-live] body.compact #studyPanel #sightPlayer #briefFinish{display:inlin
   .compact #dream .entry{gap:1px}
   html[data-live] body.compact #studyPanel[data-view=yard]{transform:none;margin-bottom:8px;--icon:34px}
 }
+@media(max-height:740px){body.compact #dream{--brief-limit:108px}}
+@media(max-height:600px){body.compact #dream{--brief-limit:84px}}
+@media(max-height:460px){
+  body.compact #dream{--brief-limit:60px}
+  body.compact #sailHoist{bottom:30px}
+}
 @media(max-height:520px) and (min-width:510px){
-  body.compact #dream{padding:4px 6px;width:min(540px,calc(100% - 32px))}
+  body.compact #dream{--brief-row:36px;padding:4px 6px;width:min(540px,calc(100% - 32px))}
   .compact #dream #go,.compact #briefMore{height:36px}
 }
