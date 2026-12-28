@@ -7,15 +7,15 @@ const instructions=[
   'measurement 是本地轮廓算法的粗测值（s0 为尾桅），可能有误，可根据图纠正。fixed 是船主明确指定的优先项。不要把倾斜的视角当作船体真实比例。',
   '有图时先看直接可见的实物。evidence.sails 是本机按帆缘、桅头和帆桁方向估计的帆装，除非看到清晰反证，沿用其编码和顺序。矩形帆沿直桅分成多面，每一面有独立横桁，属于分层横帆；单张帆上有许多贯穿的竹骨才属于硬帆。',
   '仅根据实际可见的整排炮口或明确要求填舷炮。船尾装饰、桨孔和栏杆不是舷炮，旗舰不等于多层炮舰。没有明确证据时用无。只在帆面确实有整幅交替色带时用条纹，接缝和阴影不算条纹。区分单独重复的弯月（弦）和带星的星月（月）。',
-  '只给一个平铺的 JSON 对象。所有字段必须依次输出且只出现一次，键和值均用英文双引号，无注释。summary 为 50 字以内中文造型概括。sails 为特别说明的字符串。其余值严格为提供的候选中的单个汉字。逐字段按下列顺序填写：',
-  'summary 造型概括',
+  '只给一个紧凑单行的平铺 JSON 对象，无注释，键和值均用英文双引号。按下列顺序逐项输出，前两项是 size 和 beam，最后一项是 summary。所有字段必填且只出现一次。除 sails 和 summary 外，每个值严格为对应候选中的单个汉字。',
   'size 规模 小中大巨；beam 相对船宽 细窄中宽；balance 最宽处 后中前；bottom 船底 尖圆平；depth 吃水 浅中深；stem 船头 尖直圆翘；free 干舷 低中高；tumble 舷侧 张直收；transom 艉板 尖圆方；stern 尾楼高度 平低中高峻；house 艉舱 露拱塔篷；fore 首楼 平中高',
   'use 甲板功能只可填 空=普通或无特定装置、战=战斗、贸=货物、探=探索，其他用途一律空；guns 舷炮层数 无单双；oars 划桨 无有密；shields 舷侧挂盾 无有',
   'sails 必须按从船尾向船首的顺序，每一根桅杆对应一个字，连写为没有分隔符的字符串。无桅写无。1到5桅每桅可选 角=大三角拉丁帆，斜=斜桁纵帆，硬=硬帆，裸=裸桅，一二三四分别表示该桅有一至四层横帆。不得用数字、横字、数组。字符串长度必须等于桅数。',
   'height 相对桅高 矮中高；span 帆幅 窄中阔；spread 桅距 挤中开；tilt 桅斜向 前直后；jib 艏帆 无单双方；spur 水平伸出的实心船首或冲角 无短长；beak 船首像 短卷鹰龙神（短为素面，神为人物）；detail 雕饰 简雅繁',
   'cloth 帆布主色 白米红蓝金绿黑紫灰；paint 船身主色 木红蓝绿黑紫白金（金为木质船身配大面积鎏金舷饰）；symbol 帆面图案 素星日锚翼月花盾冠弦（冠为带冠皇家盾徽，弦为弯月，月为星月，素为无纹）；edge 帆边 素线菱条',
   'lights 艉部窗层或廊层 无单双；lamps 艉灯 无一三；walk 艉廊挑出 无浅深；crest 艉部中央雕饰高度 低中高；wings 艉部两侧 平翘耸',
-  '所有必填键及每个值允许的字符如下。不要输出多余键。每个值只选其中一字，summary 和 sails 按上述要求填写。',
+  'summary 50 字以内的中文造型概括。',
+  '必填键和候选字如下。不要输出多余键。斜线分隔候选，只选一字，sails 和 summary 按上述要求填写。',
   glmVocabulary
 ].join('\n')
 export function request(data){
@@ -24,7 +24,7 @@ export function request(data){
      (image!=null&&(typeof image!=='string'||image.length>2200000||!/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/]+=*$/.test(image))))throw Error()
   const text=JSON.stringify({prompt,measurement:measured,evidence,fixed,caption,variation})
   if(text.length>3200)throw Error()
-  const content=[{type:'text',text}]
+  const content=[{type:'text',text:text+'\n直接以 {"size": 开始图纸，先写船体参数，最后写 summary。'}]
   if(image)content.unshift({type:'image_url',image_url:{url:image}})
   return {model:glmModel,stream:true,thinking:{type:'disabled'},temperature:.2,max_tokens:1300,
     messages:[{role:'system',content:instructions},{role:'user',content}]}

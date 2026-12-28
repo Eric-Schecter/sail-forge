@@ -40,5 +40,7 @@ export const decisions={
 }
 export const glmModel='glm-4.6v-flash'
 export const fields='size beam balance bottom depth stem free tumble transom stern house fore use guns oars shields sails height span spread tilt jib spur beak detail cloth paint symbol edge lights lamps walk crest wings'.split(' ')
-export const glmVocabulary=JSON.stringify({summary:'造型概括',...Object.fromEntries(fields.map(k=>
-  [k,k==='sails'?'每桅一字':'仅选一字：'+[...decisions[k][0]].join(' / ')]))})
+// Stream usable hull dimensions before the caption. The caption stays
+// mandatory, outside the 34 design fields consumed by the live builder.
+export const glmVocabulary=JSON.stringify({...Object.fromEntries(fields.map(k=>
+  [k,k==='sails'?'每桅一字':[...decisions[k][0]].join('/')])),summary:'造型概括'})

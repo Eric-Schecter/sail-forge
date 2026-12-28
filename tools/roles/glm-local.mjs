@@ -1,6 +1,7 @@
 // Local experiment, separate origin and history. Only the dedicated editor
 // may submit a design. No arbitrary completion endpoint or model selection.
 import {createServer} from 'node:http'
+import {setTimeout as sleep} from 'node:timers/promises'
 import {spawn} from 'node:child_process'
 import {createReadStream,existsSync,readFileSync} from 'node:fs'
 import {localZhipuKey} from './windows-secret.mjs'
@@ -8,6 +9,16 @@ import {fileURLToPath} from 'node:url'
 import {resolve} from 'node:path'
 import {endpoint,request,explain,pipeDesign} from '../../cloudflare/glm-protocol.mjs'
 export {pipeDesign}
+
+// Only the local bridge retries explicit overloads. Preserve the provider's
+// requested delay when supplied, with the overall deadline still in force.
+export function overloadDelay(attempt,retryAfter,now=Date.now()){
+  if(retryAfter){
+    const delay=/^\d+$/.test(retryAfter)?Number(retryAfter)*1000:Date.parse(retryAfter)-now
+    if(Number.isFinite(delay)&&delay>0)return Math.min(delay,115000)
+  }
+  return 1500*2**attempt
+}
 
 const review=/^\/compare\/((?:first\/)?(?:index\.html|compare\.png|(?:qwen|glm)\/(?:royal|ottoman)(?:\.glb|-(?:front|side|back|quarter|sea)\.png)))$/
 const media={html:'text/html; charset=utf-8',png:'image/png',glb:'model/gltf-binary'}
@@ -40,8 +51,6 @@ export async function serveGLM({port=0,transport=fetch,readKey=localZhipuKey,onP
     if(path!=='/api/glm'||req.method!=='POST')return res.writeHead(404).end()
     if(req.headers.origin!==origin||req.headers['content-type']!=='application/json')return res.writeHead(403).end()
     if(active)return fail(res,429,'上一艘船仍在设计中。')
-    const secret=readKey()
-    if(!secret)return fail(res,503,'请检查当前用户的智谱凭证和 PowerShell 7。')
     active=true
     const abort=new AbortController()
     const timer=setTimeout(()=>abort.abort(),115000)
@@ -58,19 +67,28 @@ export async function serveGLM({port=0,transport=fetch,readKey=localZhipuKey,onP
         }
         body=request(JSON.parse(Buffer.concat(chunks).toString('utf8')))
       }catch{return fail(res,400,'请检查设计描述和参考图。')}
+      const start=performance.now()
+      const secret=readKey()
+      if(!secret)return fail(res,503,'请检查当前用户的智谱凭证和 PowerShell 7。')
+      const timing=['local;dur='+Math.round(performance.now()-start)]
       let upstream
       for(let attempt=0;attempt<3;attempt++){
+        const sent=performance.now()
         upstream=await transport(endpoint,{method:'POST',redirect:'error',signal:abort.signal,
           headers:{'Authorization':'Bearer '+secret,'Content-Type':'application/json','Accept':'text/event-stream'},
           body:JSON.stringify(body)})
+        timing.push('upstream'+(attempt+1)+';dur='+Math.round(performance.now()-sent))
         if(upstream.ok)break
         const error=await upstream.json().catch(()=>null)
         // Only retry transient overloads before any text has been delivered.
         if(attempt===2||abort.signal.aborted||String(error?.error?.code)!=='1305')
           return fail(res,upstream.status,explain(upstream.status,error))
-        await new Promise(resolve=>setTimeout(resolve,4000*(attempt+1)))
+        const delay=overloadDelay(attempt,upstream.headers.get('retry-after'))
+        timing.push('backoff'+(attempt+1)+';dur='+delay)
+        await sleep(delay,undefined,{signal:abort.signal})
       }
-      res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8'})
+      res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Server-Timing':timing.join(', ')})
+      res.flushHeaders()
       await pipeDesign(upstream,event=>{
         onProposal?.(event)
         res.write(JSON.stringify(event)+'\n')

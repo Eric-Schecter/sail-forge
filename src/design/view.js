@@ -2,8 +2,8 @@ import * as T from 'three'
 import {studio} from '../studio.js'
 // The three cards are actual scene renders. They share the WebGL renderer,
 // but not the orbit camera, floor or the selected ship.
-export function preview(host,withPose){
-  const studioView=studio(host,withPose)
+export function preview(host,withPose,correct){
+  const studioView=studio(host,withPose,correct)
   const {renderer,cam,orbit}=studioView
   const scene=new T.Scene()
   scene.add(new T.HemisphereLight(0xfff5e8,0x89a4b5,1.85))

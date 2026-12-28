@@ -40,6 +40,7 @@ if(glm){
     mkdirSync(output,{recursive:true})
     assert(readdirSync(output).every(file=>['.nojekyll','index.html'].includes(file)),'Use an empty Pages directory')
     const site=html.replace(' data-glm>',` data-glm data-design-api="${origin}/api/glm">`)
+      .replace('<head>',`<head><link rel="preconnect" href="${origin}" crossorigin>`)
     assert(site.includes('data-design-api="')&&!site.includes('id="legacyInference"'))
     writeFileSync(output+'/index.html',site)
     writeFileSync(output+'/.nojekyll','')

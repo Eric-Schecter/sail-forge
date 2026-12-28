@@ -39,7 +39,7 @@ function pedestal(){
   return surface
 }
 
-export function studio(host,withPose) {
+export function studio(host,withPose,correct) {
   const renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance',preserveDrawingBuffer:true})
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -50,6 +50,7 @@ export function studio(host,withPose) {
   const scene=new T.Scene(), floor=pedestal()
   scene.add(floor)
   const cam=new T.PerspectiveCamera(30,1,.3,1300)
+  const screenCamera=correct?cam.clone():cam,home=vec()
   const orbit=new OrbitControls(cam,renderer.domElement)
   orbit.enableDamping=true
   orbit.dampingFactor=.14
@@ -57,7 +58,7 @@ export function studio(host,withPose) {
   orbit.maxPolarAngle=PI*.83
   orbit.zoomSpeed=1.18
   orbit.enablePan=true
-  orbit.zoomToCursor=true
+  orbit.zoomToCursor=!correct
   const sky=new T.HemisphereLight(0xfff6ee,0xc1cfe7,1.38)
   scene.add(sky)
   const sun=(color,intensity,pos)=>{
@@ -77,9 +78,14 @@ export function studio(host,withPose) {
   let object,angle='hero',center=vec(),dims=vec(),distance=1
   let width=0,height=0,frames=0
   const render=()=> {
-    floor.visible=!!object&&cam.position.y>floor.position.y+.2
-    if(withPose)withPose(()=>renderer.render(scene,cam))
-    else renderer.render(scene,cam)
+    if(correct&&object){
+      const eye=cam.position.clone().sub(orbit.target)
+      eye.setLength(Math.max(distance*.75,eye.length())).add(home)
+      screenCamera.copy(cam).position.add(correct(object,eye,cam.quaternion))
+    }
+    floor.visible=!!object&&screenCamera.position.y>floor.position.y+.2
+    if(withPose)withPose(()=>renderer.render(scene,screenCamera))
+    else renderer.render(scene,screenCamera)
   }
   function invalidate() {
     if(!frames)requestAnimationFrame(tick)
@@ -121,6 +127,7 @@ export function studio(host,withPose) {
     orbit.minDistance=distance*.08
     orbit.maxDistance=distance*3
     orbit.target.copy(target)
+    home.copy(target)
     cam.position.copy(target).addScaledVector(dir,distance)
     orbit.update();render();invalidate()
   }
@@ -154,5 +161,5 @@ export function studio(host,withPose) {
     cam.position.copy(orbit.target).addScaledVector(delta,mult)
     orbit.update();invalidate()
   }
-  return {renderer,cam,orbit,show,view,zoom,render,get object(){return object}}
+  return {renderer,cam,screenCamera,orbit,show,view,zoom,render,get object(){return object}}
 }

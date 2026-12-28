@@ -12,6 +12,14 @@ import {advancePassage,resetPassage} from './propulsion.js'
 
 const vec=()=>new Vector3()
 const rads=d=>d*Math.PI/180
+function anchorZoom(orbit){
+  // A wheel or pinch must not turn its screen position into the next
+  // orbit pivot. Keep deliberate mouse panning for inspecting details.
+  orbit.zoomToCursor=false
+  orbit.domElement.addEventListener('pointerdown',event=>{
+    orbit.enablePan=event.pointerType!=='touch'
+  },{capture:true})
+}
 function followShip(sea,shot,lag){
   // Let the ship pull ahead briefly, then match its speed. Only move the
   // render camera. OrbitControls, editing and the stored model stay local.
@@ -26,6 +34,58 @@ function eachVertex(root,visit,include){
     const p=mesh.geometry.attributes.position
     for(let i=0;i<p.count;i++)visit(v.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld))
   })
+}
+// A long bow and a high stern can put the visible outline well away from
+// the pivot in an oblique view. Keep the outer points of three orthogonal
+// grids, once per finished ship, instead of projecting every rope per frame.
+function outline(group){
+  const box=new Box3().setFromObject(group),size=box.getSize(vec())
+  const n=36,cells=[]
+  const bin=(v,lo,span)=>Math.max(0,Math.min(n-1,Math.floor((v-lo)*n/(span||1))))
+  function span(k,p,axis){
+    const i=k*2
+    if(!cells[i]){cells[i]=p.clone();cells[i+1]=p.clone();return}
+    if(p[axis]<cells[i][axis])cells[i].copy(p)
+    if(p[axis]>cells[i+1][axis])cells[i+1].copy(p)
+  }
+  eachVertex(group,p=>{
+    const x=bin(p.x,box.min.x,size.x),y=bin(p.y,box.min.y,size.y),z=bin(p.z,box.min.z,size.z)
+    span(y*n+z,p,'x');span((n+z)*n+x,p,'y');span((2*n+x)*n+y,p,'z')
+  })
+  return cells.filter(Boolean)
+}
+function framingCorrection(){
+  const outlines=new WeakMap()
+  let previous
+  const prior=new Vector3(),orientation=new Quaternion(),shift=vec()
+  return (group,eye,rotation,cx=0,cy=0)=>{
+    if(!outlines.has(group))outlines.set(group,outline(group))
+    const points=outlines.get(group)
+    if(!points.length)return vec()
+    if(points===previous&&prior.equals(eye)&&orientation.equals(rotation))return shift
+    previous=points
+    prior.copy(eye);orientation.copy(rotation)
+    const inverse=rotation.clone().invert(),p=vec()
+    shift.set(0,0,0)
+    // Solve for a lateral translation, never a rotation or a change of
+    // magnification. The two edges can be at very different depths.
+    for(let pass=0;pass<2;pass++){
+      let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity,dl,dr,db,dt
+      for(const point of points){
+        p.copy(point).sub(eye).applyQuaternion(inverse)
+        const d=-p.z
+        if(d<=0)return shift.set(0,0,0)
+        const x=(p.x-shift.x)/d,y=(p.y-shift.y)/d
+        if(x<l){l=x;dl=d}
+        if(x>r){r=x;dr=d}
+        if(y<b){b=y;db=d}
+        if(y>t){t=y;dt=d}
+      }
+      shift.x+=(l+r-2*cx)/(1/dl+1/dr)
+      shift.y+=(b+t-2*cy)/(1/db+1/dt)
+    }
+    return shift.applyQuaternion(rotation)
+  }
 }
 // Extra samples keep the rigging visible on 1x desktop displays. The cap
 // bounds the RGBA16F and depth attachments on high-DPI displays.
@@ -74,13 +134,16 @@ function studio(host,nova,fail,query){
   let cx=0,cy=0,hx=0,hy=0
   const orbit=new OrbitControls(cam,main.canvas)
   orbit.enableDamping=true;orbit.dampingFactor=.14;orbit.minPolarAngle=.035
-  orbit.maxPolarAngle=Math.PI*.83;orbit.zoomSpeed=1.18;orbit.zoomToCursor=true
+  orbit.maxPolarAngle=Math.PI*.83;orbit.zoomSpeed=1.18
+  anchorZoom(orbit)
   main.canvas.style.width=main.canvas.style.height='100%'
   host.append(main.canvas)
   const center=vec(),dims=vec(),floor={y:0,radius:0}
   let object,angle='hero',w=0,h=0,frame=0,remaining=0,last=Promise.resolve()
   let sea=null,plan,previousTime,suspended=false,study=null,holding=false
   const home=vec()
+  const correct=framingCorrection()
+  const localEye=vec()
   let partHint,hintPending=false
   function hintPart(group,spans){
     if(!partHint&&!spans?.length)return
@@ -196,13 +259,26 @@ function studio(host,nova,fail,query){
     }
     const job=full(shot,active?.handle||active?.group||object,w,h)[0]
     if(job.group===object&&(!active||active.stage==='ship'))job.stow=sails.value
+    shot.quaternion.multiply(offset)
+    const final=yard&&!yard.review?active.framing?.ship:null
+    const weight=yard?smooth(850,939,t):1
+    if(live&&fit&&weight&&angle!=='waterline'&&(!active||active.stage==='ship'||final||yard?.review)){
+      // Center the unpanned view. Close inspection retains the last useful
+      // framing instead of chasing a bow that has passed behind the eye.
+      const base=final?.distance??fit
+      const eye=vec().subVectors(cam.position,orbit.target)
+      eye.setLength(base*Math.max(.75,eye.length()/fit)).add(final?.aim??home)
+      const shift=correct(active?.group||object,eye,shot.quaternion,cx,cy)
+      shot.position.addScaledVector(shift,weight)
+      shot.position.y=Math.max(2.5,shot.position.y)
+    }
+    localEye.copy(shot.position)
     if(sea){
       const hull=active?.water||plan
       advancePassage(sea,hull,weatherFor(sea.weather).water.windSpeed,job.stow??0)
       const room=cam.position.distanceTo(orbit.target)*Math.min(hx,hy)
-      followShip(sea,shot,reduceMotion()?0:Math.min(hull.length*.044,room*.084))
+      followShip(sea,shot,reduceMotion()?0:Math.min(hull.length*.014,room*.024))
     }
-    shot.quaternion.multiply(offset)
     if(active){
       job.prefix=active.prefix
       if(yard)job.work={...yard.sample(t,!!sea),pose:yard.pose,t,stats:yard.stats,launch,floating,pitch,
@@ -476,7 +552,7 @@ function studio(host,nova,fail,query){
     return thumb.canvas.toDataURL('image/webp',.83)
   }
   return {nova,show,portrait,view:{renderer:nova,cam,orbit,view,zoom,render,clearShip,voyage,showStudy,finishYard,reduceMotion,sails,pick:main.pick,
-    hitPart:main.hitPart,hintPart,screenCamera:shot,
+    hitPart:main.hitPart,hintPart,screenCamera:shot,localEye,
     get water(){return plan},get study(){return study},
     hold(on){
       if(holding===on)return
@@ -506,5 +582,7 @@ export async function preview(host,fail,query){
   }
   document.getElementById('framing').append(host)
   host.dataset.renderer='webgl'
-  return sailingFallback(host,query)
+  const fallback=sailingFallback(host,query,framingCorrection())
+  anchorZoom(fallback.view.orbit)
+  return fallback
 }

@@ -80,6 +80,7 @@ async function readDesign(req){
 
 async function upstreamDesign(body,env,ctx,headers,fail){
   const abort=new AbortController()
+  const sent=Date.now()
   const timer=setTimeout(()=>abort.abort(),115000)
   const stop=()=>{clearTimeout(timer);abort.abort()}
   let response
@@ -107,6 +108,8 @@ async function upstreamDesign(body,env,ctx,headers,fail){
     finally{stop();await writer.close().catch(()=>{})}
   })())
   headers.set('Content-Type','application/x-ndjson; charset=utf-8')
+  headers.set('Server-Timing','upstream;dur='+(Date.now()-sent))
+  headers.set('Timing-Allow-Origin',site)
   return new Response(readable,{headers})
 }
 

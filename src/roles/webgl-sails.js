@@ -65,11 +65,11 @@ function poseRig(group){
     }}
 }
 
-export function sailingFallback(host,query){
+export function sailingFallback(host,query,correct){
   let rig,frame
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const withPose=fn=>rig?rig.use(fn):fn()
-  const {view,show,portrait}=preview(host,withPose)
+  const {view,show,portrait}=preview(host,withPose,correct)
   const sails=sailDrive(()=>{frame??=requestAnimationFrame(tick)},()=>reduced.matches&&query.get('motion')!=='full')
   function release(){
     rig?.dispose();rig=null

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import worker,{DesignQuota} from '../../cloudflare/public-worker.mjs'
+import {decisions,fields} from '../../src/roles/design-fields.js'
 
 const config=JSON.parse(readFileSync(new URL('../../cloudflare/wrangler.public.jsonc',import.meta.url)))
 assert.equal(config.name,'sailforge-design')
@@ -11,7 +12,7 @@ const origin='https://eric-schecter.github.io',ip='192.0.2.1'
 const secret='fake-key-for-unit-tests',hidden='NEVER_FORWARD'
 const url='https://site.invalid/api/glm'
 const originalFetch=globalThis.fetch,clock=Date.now
-let now=Date.parse('2026-06-01T03:00:00Z'),calls=0,upstream
+let now=Date.parse('2026-06-01T03:00:00Z'),calls=0,upstream,instructions
 const sse=(finish='stop')=>new Response('data: '+JSON.stringify({model:'glm-4.6v-flash',
   choices:[{delta:{content:'新船',reasoning_content:hidden},finish_reason:finish}]})+'\n\ndata: [DONE]\n\n')
 function fixture(options={}){
@@ -55,6 +56,7 @@ try{
     assert(!JSON.stringify(init).includes(ip))
     const body=JSON.parse(init.body)
     assert.deepEqual([body.model,body.stream,body.max_tokens],['glm-4.6v-flash',true,1300])
+    instructions=body.messages[0].content
     return upstream()
   }
   const {env,db}=fixture()
@@ -87,8 +89,14 @@ try{
   assert.equal(calls,0)
   upstream=()=>sse()
   const ok=await check(200,{headers:{Referer:origin+'/sail-forge/'}})
+  const vocabulary=JSON.parse(instructions.split('\n').at(-1))
+  assert.deepEqual(Object.keys(vocabulary),[...fields,'summary'])
+  assert.deepEqual(fields.slice(0,2),['size','beam'])
+  for(const k of fields)if(k!=='sails')assert.equal(vocabulary[k].split('/').join(''),decisions[k][0])
   assert.deepEqual(ok.text.trim().split('\n').map(line=>JSON.parse(line)),[{text:'新船'},{done:true,model:'glm-4.6v-flash'}])
   assert.equal(ok.headers.get('access-control-allow-origin'),origin)
+  assert.equal(ok.headers.get('timing-allow-origin'),origin)
+  assert.match(ok.headers.get('server-timing'),/^upstream;dur=\d+$/)
   assert.match(ok.headers.get('content-type'),/^application\/x-ndjson/)
   assert(![ip,secret,'码头战船'].some(v=>JSON.stringify([...db]).includes(v)))
   upstream=()=>sse('length')

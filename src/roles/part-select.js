@@ -141,7 +141,7 @@ export function bindPartSelection(view,available,open,fail){
       hit=await view.hitPart(ship.group,u,v,radius)
     }else{
       // Raycast the same temporary sheet geometry drawn by the preview.
-      ray.setFromCamera({x:u*2-1,y:1-v*2},view.cam)
+      ray.setFromCamera({x:u*2-1,y:1-v*2},view.screenCamera||view.cam)
       const pick=()=>ray.intersectObject(ship.group,true)[0]
       const point=view.withPose?view.withPose(pick):pick()
       if(point)hit={name:point.object.name,face:point.faceIndex,x:ship.group.worldToLocal(point.point).x}
