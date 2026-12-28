@@ -183,7 +183,10 @@ export function novaGL(){
         current.matrixWorld.copy(world)
         for(const child of current.children)child.updateMatrixWorld(true)
         const hit=pick()
-        if(hit)hit.point.applyMatrix4(world.clone().invert())
+        if(hit){
+          hit.shipWorld=world
+          hit.point.applyMatrix4(world.clone().invert())
+        }
         return hit
       }finally{
         current.matrixWorld.copy(prior)

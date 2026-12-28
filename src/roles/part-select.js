@@ -141,10 +141,14 @@ export function bindPartSelection(view,available,open,fail){
       hit=await view.hitPart(ship.group,u,v,radius)
     }else{
       // Raycast the same temporary sheet geometry drawn by the preview.
-      ray.setFromCamera({x:u*2-1,y:1-v*2},view.screenCamera||view.cam)
+      const camera=view.screenCamera||view.cam
+      // Nova GL reads the orbit pose directly. Raycaster needs the matrix
+      // after the follow camera has advanced with the ship.
+      camera.updateMatrixWorld(true)
+      ray.setFromCamera({x:u*2-1,y:1-v*2},camera)
       const pick=()=>ray.intersectObject(ship.group,true)[0]
       const point=view.withPose?view.withPose(pick):pick()
-      if(point)hit={name:point.object.name,face:point.faceIndex,x:ship.group.worldToLocal(point.point).x}
+      if(point)hit={name:point.object.name,face:point.faceIndex,x:ship.group.worldToLocal(point.point).x,world:point.shipWorld}
     }
     return hit&&identify(ship,hit)
   }
