@@ -253,7 +253,6 @@ if(live){
   },showError)
   $('partActions').prepend($('shipAsk'))
   $('shipRefit').onclick=textDraft
-  $('shipImport').onclick=()=>$('read').click()
   $('shipDelete').onclick=askDelete
   $('shipExport').onclick=()=>$('export').click()
   $('editPrompt').oninput=editButtons
@@ -406,11 +405,11 @@ function refresh(){
   $('briefMore').disabled=running
   $('noteButton').disabled=$('forgetNote').disabled=$('remove').disabled=$('flip').disabled=running
   if(editing)editButtons()
-  for(const el of $$('.shipActions,#shipMenu button,#emptyImport'))el.disabled=running||working||inline
+  for(const el of $$('.shipActions,#shipMenu button'))el.disabled=running||working||inline
   $('simpleReturn').disabled=running
   for(const el of $$('[data-lock]'))el.disabled=running
   for(const el of $$('[data-card]'))el.disabled=running||inline
-  for(const el of $$('[data-tab],#source,#prompt,#wide,#seed,#read,#photo,#folder,#flip,#sample,#clear,#remove,#unlock,.chips button'))el.disabled=running
+  for(const el of $$('[data-tab],#source,#prompt,#wide,#seed,#photo,#folder,#flip,#sample,#clear,#remove,#unlock,.chips button'))el.disabled=running
   $('controls').inert=running
   badge()
   $('revert').disabled=running||(editing?!editing.failed&&current===editing.start:!bank[selected])
@@ -568,11 +567,6 @@ function paintCards(){
       fragment.append(slot)
     }else fragment.append(el)
   }
-  if(live&&!rows.length){
-    const load=document.createElement('button')
-    load.type='button';load.id='emptyImport';load.textContent='打开设计'
-    load.onclick=()=>$('read').click();fragment.append(load)
-  }
   list.replaceChildren(fragment)
   list.scrollTop=list.scrollLeft=0
 }
@@ -586,7 +580,7 @@ function openShipMenu(button,entry){
   opener=button;actionEntry=entry
   const menu=$('shipMenu')
   const selectedCard=button.parentElement.querySelector('.card').classList.contains('on')
-  for(const id of ['shipRefit','shipOnline','shipExport','shipImport'])$(id).hidden=!selectedCard
+  for(const id of ['shipRefit','shipOnline','shipExport'])$(id).hidden=!selectedCard
   menu.hidden=false
   const rect=button.parentElement.getBoundingClientRect()
   const w=menu.offsetWidth,h=menu.offsetHeight
@@ -696,9 +690,6 @@ document.addEventListener('click',ev=>{
 document.addEventListener('focusin',ev=>{
   if(opener&&!opener.contains(ev.target)&&!$(opener.dataset.pop).contains(ev.target))closePopup()
 })
-$('readButton').onkeydown=ev=>{
-  if(ev.target===$('readButton')&&['Enter',' '].includes(ev.key)){ev.preventDefault();$('read').click();closePopup()}
-}
 function fitBrief(){
   const field=$('prompt')
   field.style.height='auto'
@@ -935,8 +926,9 @@ for(const type of ['dragover','dragleave','drop'])document.addEventListener(type
   $('drop').classList.toggle('drag',type==='dragover')
   if(type==='drop'&&!running){
     const f=ev.dataTransfer.files[0]
-    if(f?.name.match(/\.(glb|json)$/i))openPlan(f).catch(showError)
-    else {selectTab('dream');useFile(f).catch(showError)}
+    if(!f?.type.startsWith('image/'))return
+    selectTab('dream')
+    useFile(f).catch(showError)
   }
 })
 document.addEventListener('paste',ev=>{
@@ -1306,45 +1298,6 @@ $('export').onclick=async()=>{
   }catch(e){showError(e)}
   finally{running=false;refresh();busy()}
 }
-async function openPlan(file){
-  if(!file||running)return
-  if(file.size>30*1024**2)throw Error('文件太大，请打开本版导出的图纸或 GLB。')
-  let raw,layout
-  if(file.name.toLowerCase().endsWith('.glb')){
-    const head=new DataView(await file.slice(0,20).arrayBuffer())
-    const length=head.getUint32(12,true)
-    if(head.getUint32(0,true)!==0x46546c67||length>2**21||length+20>file.size||head.getUint32(16,true)!==0x4e4f534a)throw Error('无法读取 GLB 的图纸。')
-    const json=JSON.parse(await file.slice(20,20+length).text())
-    const extras=json.nodes?.find(node=>node.extras?.pelagos)?.extras
-    raw=extras?.pelagos;layout=extras?.pelagosLayout
-  }else{
-    if(file.size>100000)throw Error('请打开本版保存的 JSON 图纸。')
-    raw=JSON.parse(await file.text())
-  }
-  if(raw?.v!==2||!raw.hull||!raw.rig||!raw.deck||!raw.paint||!Array.isArray(raw.rig.masts))throw Error('请选择自由设计版导出的 GLB 或图纸文件。')
-  remember()
-  selected=-1
-  if(live){
-    closePopup();strip.hide()
-    const previous=shown
-    await update(raw,{preserve:false,manual:false,layout:layout??raw.pelagosLayout??null,resume:finalView})
-    if(!shown||shown===previous){simpleFallback(true);return}
-    running=true;refresh()
-    try{
-      const entry={p:current,layout:placement,image:await portrait(shown.group),caption:equipment(current,shown.stats),why:'从设计文件打开'}
-      useBatch([entry]);selected=0;generated=true
-      const saved=await catalogue.add(bank).then(()=>true,()=>false)
-      paintCards();setHeading(shown.plan,shown.stats);simpleFallback(true)
-      toast(saved?'已打开船只设计':'已打开，当前浏览器未能保存历史')
-    }finally{running=false;refresh()}
-    return
-  }
-  update(raw,{preserve:false,manual:false,layout:layout??raw.pelagosLayout??null})
-  $('result').hidden=true
-  selectTab('detail')
-  toast('已按保存的参数重建船只')
-}
-$('read').onchange=()=>{openPlan($('read').files[0]).catch(showError);$('read').value=''}
 document.addEventListener('keydown',ev=>{
   if($('deleteShip').open||$('fleet').open||$('process').open||$('dialog').open||ev.isComposing)return
   if(ev.key==='Escape'){

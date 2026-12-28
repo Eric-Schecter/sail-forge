@@ -224,7 +224,6 @@ body.partDraft .shipSlot .shipActions,.studyLive .shipSlot .shipActions{display:
 #shipMenu button:is(:hover,:focus-visible){background:#d4f5ff17}
 #shipDelete{color:#ffb5a3}
 #shipMenu:has(#shipOnline:not([hidden])) #shipDelete{margin-top:4px;border-top:1px solid #cee9ff1f}
-#emptyImport{color:var(--glow);min-height:40px;padding:5px;border-radius:10px;background:#0c2639cf;font-size:13px}
 body[data-empty] #viewer{visibility:hidden}
 #deleteShip{position:fixed;margin:auto;inset:0;width:min(320px,90vw);height:fit-content;padding:20px}
 #deleteShip::backdrop{background:#05182580}

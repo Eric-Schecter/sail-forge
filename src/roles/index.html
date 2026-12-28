@@ -21,13 +21,11 @@
 <div id="viewer" title="拖动旋转 · 滚轮缩放 · 右键平移 · 双击复位 · H 隐藏界面"></div>
 <header>
   <div class="brand">
-    <button type="button" id="files" data-pop="fileMenu" aria-expanded="false" aria-controls="fileMenu" aria-label="SailForge，文件菜单" title="打开设计、存图纸">
+    <button type="button" id="files" data-pop="fileMenu" aria-expanded="false" aria-controls="fileMenu" aria-label="SailForge，文件菜单" title="存图纸">
       <svg class="crest" viewBox="0 0 52 52" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M25 3 27 7 25 11 23 7Z M25 10V37M15 14 11 34 M35 14 40 34 M4 35 Q24 40 49 31 L41 39 Q27 44 11 40Z M9 44Q17 47 25 44T42 44"/><path fill="currentColor" stroke="none" d="M23 10Q21 24 23 34L12 32Q19 24 23 10M27 9Q39 18 37 32L27 34Q31 24 27 9M14 15Q12 28 9 32L4 31Q10 24 14 15M37 17L47 29 40 31Z"/></svg><span>SailForge</span><i data-i="down"></i>
     </button>
     <div id="fileMenu" class="popup file-menu" hidden>
-      <label class="link" tabindex="0" role="button" id="readButton"><input hidden type="file" id="read" accept=".glb,.json"><i data-i="folder"></i>打开设计</label>
       <button id="save"><i data-i="save"></i>存图纸</button>
-      <p>支持本应用导出的 GLB 或 JSON</p>
     </div>
   </div>
   <div id="topKey" class="signalKey" hidden></div>
@@ -221,7 +219,6 @@
   <button id="shipOnline" type="button"><i data-i="external"></i>在线编辑</button>
   <button id="shipRefit" type="button"><i data-i="star"></i>文字调整</button>
   <button id="shipExport" type="button"><i data-i="download"></i>导出 GLB</button>
-  <button id="shipImport" type="button"><i data-i="folder"></i>打开设计</button>
   <button id="shipDelete" type="button"><i data-i="trash"></i>删除记录</button>
 </div>
 <dialog id="deleteShip" aria-labelledby="deleteTitle">
