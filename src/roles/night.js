@@ -44,8 +44,8 @@ export function nightRig({parts,vertices},plan){
 // World space for Nova point lights, including roll, pitch and forward
 // travel. W distinguishes existing glass from the removable rail lanterns.
 export function lightShip(motion,rig,instances,records){
-  const {scale,lit,lamps}=rig
-  const {gain,world,time}=motion
+  const {lit}=rig
+  const {gain}=motion
   for(const [slot,color] of lit){
     const offset=slot*48+40
     for(let i=0;i<3;i++){
@@ -53,6 +53,11 @@ export function lightShip(motion,rig,instances,records){
       instances[offset+i]=base+(color[i]-base)*gain
     }
   }
+  lightLanterns(motion,rig)
+}
+
+export function lightLanterns(motion,{scale,lamps}){
+  const {gain,world,time}=motion
   const positions=motion.lamps=[]
   const lights=lamps.map(({at,glass},i)=>{
     const position=at.clone().applyMatrix4(world).toArray()

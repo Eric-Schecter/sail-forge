@@ -20,7 +20,7 @@ void main(){
   vec3 c=texelFetch(frame,pixel,0).rgb;
   if(dark){
     float warm=smoothstep(.12,.55,c.r-c.b);
-    c=mix(c*vec3(.50,.64,.91),c,warm);
+    c=mix(c*vec3(.66,.78,.98),c,warm);
     for(int i=0;i<9;++i){
       if(i>=count)break;
       vec4 l=lamp[i];

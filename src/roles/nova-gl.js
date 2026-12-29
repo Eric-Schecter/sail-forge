@@ -9,7 +9,8 @@ import {novaGeometry,writeNovaMesh} from './nova-geometry.js'
 import {lights,recordYard,toNova} from './nova.js'
 import {yardLight} from './yard-light.js'
 import {seaSampler} from './ocean.js'
-import {nightRig} from './night.js'
+import {nightRig,lightLanterns} from './night.js'
+import {breadthChart} from './contact.js'
 import {poseRig} from './sail-pose.js'
 import {breeze} from './export-motion.js'
 import {bankFor,basis,stroke} from './oar-drive.js'
@@ -26,7 +27,7 @@ function rigging(group,data,upload){
     return {start,mesh:{geometry:copy,material:mesh.material},slot:data.vertices[start+3],
       dst:new Float32Array(p.vertexCount*20)}
   })
-  const bank=bankFor(group)||[],pull=stroke(bank)
+  const bank=bankFor(group)||[],pull=stroke(bank),contact=new Float32Array(bank.length*4)
   const rest=new Float32Array(bank.length*16)
   const inverse=bank.map((o,i)=>{
     basis(rest,i,o)
@@ -37,7 +38,7 @@ function rigging(group,data,upload){
     return {start,src,dst:src.slice()}
   })
   let moving=false
-  return {rig,apply(motion,stow){
+  return {rig,contact,apply(motion,stow){
     if(!motion&&!stow&&!moving)return
     moving=!!(motion||stow)
     const gust=motion&&wind(motion.time*3)
@@ -48,7 +49,7 @@ function rigging(group,data,upload){
       upload(start*4,dst)
     }
     if(!sweeps.length)return
-    const frames=motion&&pull(motion),mat=new Matrix4(),vec=new Vector3()
+    const frames=motion&&pull(motion,contact),mat=new Matrix4(),vec=new Vector3()
     for(const {start,src,dst} of sweeps){
       if(!motion){upload(start*4,src);continue}
       const n=src.length/bank.length
@@ -75,13 +76,32 @@ export function novaGL(){
     const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,preserveDrawingBuffer:true})
     if(!gl)throw Error('无法创建 WebGL 2 上下文')
     const ocean=new OceanSurface(),sample=seaSampler(ocean,stats)
+    const profiles=new WeakMap()
+    function vessel(sea,motion,strokes){
+      const {length,beam,skin,chart}=sea.plan
+      let hullProfile=chart||profiles.get(sea.plan)
+      if(!hullProfile&&skin){
+        hullProfile=breadthChart(sea.plan)
+        profiles.set(sea.plan,hullProfile)
+      }
+      ocean.setOceanVessel({world:motion.world,length,beam,hullProfile,
+        speed:sea.speed,pace:sea.pace,wakeLength:sea.wake,wake:true,bowFoam:true,reflection:true})
+      const m=motion.world.elements,contacts=[]
+      for(let i=0;i<(strokes?.length||0);i+=4){
+        const x=strokes[i],z=strokes[i+1],strength=strokes[i+3]
+        if(strength>0)contacts.push({position:[m[0]*x+m[8]*z+m[12],m[2]*x+m[10]*z+m[14]],
+          radius:strokes[i+2],strength:Math.min(1,strength)})
+      }
+      ocean.setOceanDisturbances(contacts)
+      stats.motion.contacts=contacts.length
+    }
     function modelPass(){
       const pass=createWebGL2ModelPass(gl,model)
       pass.setEnvironment(null)
       return pass
     }
     let pass=modelPass(),seaPass,current,data,rig,night,world
-    let lit=false,finish,materialVersion
+    let lit=false,finish,materialVersion,previousLights
     const upload=(offset,array,first,length)=>pass.writeVertices(offset,array,first,length)
     // Both yard samplers write float ranges with a byte destination offset.
     const writer={queue:{writeBuffer:(_, ...args)=>upload(...args)}}
@@ -91,6 +111,7 @@ export function novaGL(){
       lit=false
       pass.dispose()
       pass=modelPass()
+      previousLights=null
       seaPass?.dispose();seaPass=null
       sample.reset()
       canvas.width=canvas.height=1
@@ -146,15 +167,22 @@ export function novaGL(){
         pass.setDrawRanges(ranges??null)
         records(!!motion?.night,sea?.plan)
         rig?.apply(motion,job.stow||0)
+        if(motion?.night)lightLanterns(motion,night)
+        const sceneLights=motion?.lights||work?.light?.lights||lights
+        if(sceneLights!==previousLights){
+          pass.setLights(sceneLights.slice(0,16).map(l=>({...l,castShadow:false})),{depthPrepass:true})
+          previousLights=sceneLights
+        }
         const camera=toNova(job.camera)
-        camera.exposure=motion?.night ? .52 : motion ? 1.15 : 1.13
-        const draw=()=>pass.draw(data,camera,job.w/job.h,'pbr',light,null,undefined,world?.elements)
+        camera.exposure=motion?.night ? 1.05 : motion ? 1 : 1.13
+        const draw=level=>pass.draw(data,camera,job.w/job.h,'pbr',light,null,undefined,world?.elements,level)
         if(sea){
+          vessel(sea,motion,rig?.contact)
           seaPass??=createWebGL2OceanPass(gl,water)
           finish??=finishSea(gl)
           const skyCamera=motion.night?{...camera,exposure:.104}:camera
           const depth=seaPass.draw(ocean,{width,height,viewport:{x:0,y:0,width,height},camera:skyCamera,light,clear,hdr:false},
-            draw,matrix=>pass.drawCaster(data,matrix,world.elements))
+            ()=>draw(),matrix=>pass.drawCaster(data,matrix,world.elements),level=>draw(level))
           finish.draw(depth,job.camera,motion,night)
           stats.oceanFrames=(stats.oceanFrames||0)+1
         }else{
