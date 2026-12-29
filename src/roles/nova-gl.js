@@ -71,8 +71,7 @@ export function novaGL(){
   function surface(label){
     const canvas=document.createElement('canvas')
     canvas.dataset.engine='nova';canvas.dataset.pass=label
-    // Nova resolves the ocean framebuffer with a blit, which needs a
-    // single-sample destination. Keep the dock intact between idle frames.
+    // Nova resolves MSAA offscreen. Keep the dock intact between idle frames.
     const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,preserveDrawingBuffer:true})
     if(!gl)throw Error('无法创建 WebGL 2 上下文')
     const ocean=new OceanSurface(),sample=seaSampler(ocean,stats)
@@ -174,18 +173,23 @@ export function novaGL(){
           previousLights=sceneLights
         }
         const camera=toNova(job.camera)
-        camera.exposure=motion?.night ? 1.05 : motion ? 1 : 1.13
-        const draw=level=>pass.draw(data,camera,job.w/job.h,'pbr',light,null,undefined,world?.elements,level)
+        camera.exposure=motion ? 1 : 1.13
+        const draw=level=>pass.draw(data,camera,job.w/job.h,'pbr',light,null,undefined,world?.elements,level,!!sea)
         if(sea){
           vessel(sea,motion,rig?.contact)
           seaPass??=createWebGL2OceanPass(gl,water)
           finish??=finishSea(gl)
-          const skyCamera=motion.night?{...camera,exposure:.104}:camera
-          const depth=seaPass.draw(ocean,{width,height,viewport:{x:0,y:0,width,height},camera:skyCamera,light,clear,hdr:false},
+          const skyCamera=motion.night?{...camera,exposure:.115}:camera
+          seaPass.draw(ocean,{width,height,viewport:{x:0,y:0,width,height},camera:skyCamera,light,clear,
+            hdr:true,sampleCount:4,composite:targets=>{
+              finish.draw(targets,job.camera,motion,night)
+              stats.samples=targets.sampleCount
+              stats.hdr=targets.hdr
+            }},
             ()=>draw(),matrix=>pass.drawCaster(data,matrix,world.elements),level=>draw(level))
-          finish.draw(depth,job.camera,motion,night)
           stats.oceanFrames=(stats.oceanFrames||0)+1
         }else{
+          if(label==='preview'){stats.samples=1;stats.hdr=false}
           gl.viewport(job.x,height-job.y-job.h,job.w,job.h)
           draw()
         }

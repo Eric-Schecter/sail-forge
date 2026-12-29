@@ -10,7 +10,7 @@ const sdk=dirname(fileURLToPath(import.meta.resolve('@nova/render-web/package.js
 const read=f=>readFileSync(join(sdk,f),'utf8')
 const manifest=JSON.parse(read('assets/manifest.json'))
 const {version,sourceCommit}=manifest
-if(version!=='0.11.4'||sourceCommit!=='0ef4f2c2df4c1ba7aa972caa3b139d09c94018bc'||manifest.sourceDirty)
+if(version!=='0.11.5'||sourceCommit!=='d784efa008c8d5ecb508ee77b370f6874e459f4d'||manifest.sourceDirty)
   throw Error('Check the pinned Nova Web SDK revision before building the shipyard')
 function program(name){
   const source=read('assets/'+name)

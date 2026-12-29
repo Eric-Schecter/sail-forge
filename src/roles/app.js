@@ -968,12 +968,13 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
     return
   }
   const origin=reviewOrigin??scene
+  const keepBrief=compact()
   creating=live&&!!nova
   // Hold the previous sea image until the new berth owns the viewport.
   // Never draw the old, finished ship on the incoming empty dock.
   const swapping=creating&&shown&&!working
   if(swapping)view.hold(true)
-  study?.close(compact())
+  study?.close(keepBrief)
   clearTimeout(toastTimer);$('toast').textContent=''
   const t0=performance.now()
   running=true
@@ -1192,7 +1193,8 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
   }catch(e){
     if(stream&&!stream.ships.includes(shown))stream.dispose()
     else if(!stream&&builds[0]&&builds[0]!==shown)destroy(builds[0].group)
-    study?.close();flow.cancel()
+    // A failed design should return to the same composer, even before a study starts.
+    study?.close(keepBrief);flow.cancel()
     if(creating&&shown)await setScene(origin)
     showError(e)
   }finally{creating=false;running=false;busy();refresh();if(form&&!initial)document.body.removeAttribute('data-opening')}
