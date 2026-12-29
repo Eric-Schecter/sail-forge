@@ -116,7 +116,7 @@ export async function windSystem(device){
     const bind=(pipeline,buffers,slots)=>device.createBindGroup({layout:pipeline.getBindGroupLayout(0),
       entries:buffers.map((buffer,i)=>({binding:slots[i],resource:{buffer}}))})
     const a=bind(billow,[wind,fixed,bent,path],[0,1,2,5])
-    const b=bind(stitch,[fixed,bent,map,model.shipVertices],[1,2,3,4])
+    const b=bind(stitch,[fixed,bent,map,model.vertexBuffer],[1,2,3,4])
     const payload=new Float32Array(8)
     return {
       handling,

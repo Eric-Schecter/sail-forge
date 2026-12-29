@@ -82,10 +82,7 @@ export function novaGL(){
     }
     let pass=modelPass(),seaPass,current,data,rig,night,world
     let lit=false,finish,materialVersion
-    const upload=(offset,array,first=0,length=0)=>{
-      gl.bindBuffer(gl.ARRAY_BUFFER,pass.ship.buffer)
-      gl.bufferSubData(gl.ARRAY_BUFFER,offset,array,first,length)
-    }
+    const upload=(offset,array,first,length)=>pass.writeVertices(offset,array,first,length)
     // Both yard samplers write float ranges with a byte destination offset.
     const writer={queue:{writeBuffer:(_, ...args)=>upload(...args)}}
     function reset(){
@@ -117,7 +114,7 @@ export function novaGL(){
         for(const [slot,color] of night.lit)rows.set(color,(slot-1)*48+40)
       }
       gl.activeTexture(gl.TEXTURE0)
-      gl.bindTexture(gl.TEXTURE_2D,pass.ship.textures.at(-1))
+      gl.bindTexture(gl.TEXTURE_2D,pass.materialTexture)
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,12,rows.length/48,gl.RGBA,gl.FLOAT,rows)
       lit=dark
     }
@@ -141,11 +138,12 @@ export function novaGL(){
         select(job.group)
         data.stream?.flush(writer,null)
         job.work?.pose(writer,null,job.work.t)
-        pass.ship.spans=job.work?.ranges||data.live?.ranges
-        if(job.prefix)pass.ship.spans=data.parts.flatMap(p=>{
+        let ranges=job.work?.ranges||data.live?.ranges
+        if(job.prefix)ranges=data.parts.flatMap(p=>{
           const n=job.prefix.get(p.name)
           return n?[{firstVertex:p.firstVertex,vertexCount:Math.min(n,p.vertexCount)}]:[]
         })
+        pass.setDrawRanges(ranges??null)
         records(!!motion?.night,sea?.plan)
         rig?.apply(motion,job.stow||0)
         const camera=toNova(job.camera)

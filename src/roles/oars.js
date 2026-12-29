@@ -42,7 +42,7 @@ export function oarSystem(device){
     const frames=allocate('Pelagos · oar poses',bank.length*64)
     device.queue.writeBuffer(corners,0,rest)
     const bind=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),
-      entries:[corners,frames,model.shipVertices].map((buffer,binding)=>({binding,resource:{buffer}}))})
+      entries:[corners,frames,model.vertexBuffer].map((buffer,binding)=>({binding,resource:{buffer}}))})
     return {
       contact,
       stats:{pairs:bank.length/2,corners:rest.length/8,bytes:corners.size+frames.size},

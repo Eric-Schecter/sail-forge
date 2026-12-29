@@ -1,3 +1,4 @@
+import {water} from 'nova-wgsl'
 // One Nova ocean, one simulation clock. All ship-local coordinates are metres.
 // World Y=0 is the designed waterline. The stem points along +X.
 import {createOceanPass} from 'nova-core/OceanPass.js'
@@ -91,7 +92,7 @@ export function seaSampler(ocean,stats){
 }
 
 export function oceanTrial(device,stats){
-  const ocean=createOceanPass(device,{shaderDirectory:'nova/'})
+  const ocean=createOceanPass(device,{shader:water})
   const module=device.createShaderModule({label:'Pelagos · hull coverage',code:copyDepth})
   const pipeline=device.createRenderPipelineAsync({
     label:'Pelagos · 4× hull depth',layout:'auto',vertex:{module,entryPoint:'vs'},

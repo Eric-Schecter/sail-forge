@@ -1,3 +1,4 @@
+import {shaderAssets} from 'nova-wgsl'
 // Nova Render Web. Use its actual raster model view, forward PBR
 // pipelines and 4x AA pass, sharing a single GPUDevice across all surfaces.
 import {createModelView} from 'nova-core/ModelView.js'
@@ -104,9 +105,8 @@ export async function novaDevice(){
   })
   // Compile the selected Nova pass before binding a canvas. A browser with
   // an incomplete adapter can still open the compatibility view on failure.
-  const programs=createModelPipelines(device,materialTextureKeys.length,shaderURL,false)
-  const forward=programs.aaShader('model-aa-no-sheen').then(source=>
-    programs.sharedPipeline('shipyard4',source,false,4,false,true))
+  const programs=createModelPipelines(device,materialTextureKeys.length,shaderURL,false,shaderAssets)
+  const forward=programs.rasterPass('model4',lights)
   const [pipeline,sun,modelPipeline,wind,makeField]=await Promise.all([output,sunlight(device,lights[0].direction),forward,windSystem(device),spatialPass(device,format)])
     .catch(error=>{device.destroy();throw error})
   if(failure){device.destroy();throw failure}
@@ -130,8 +130,7 @@ export async function novaDevice(){
     })
   }
   function prepareLanterns(){
-    return lanterns??=programs.aaShader('yard/model-aa-no-sheen').then(source=>
-      programs.sharedPipeline('lanterns4',source,false,4,false,true)).catch(fail)
+    return lanterns??=programs.rasterPass('model4',[{type:'point',enabled:true}]).catch(fail)
   }
   async function upload(group){
     const prepared=drafts.get(group)
@@ -164,7 +163,7 @@ export async function novaDevice(){
     // texture upload. Subscribe before yielding and retire that model on arrival.
     geometry?.addEventListener('dispose',release)
     try{
-      model=await createModelView(device,null,null,shaderURL,data)
+      model=await createModelView(device,null,null,shaderURL,data,{shaderAssets,deferVertexUpload:!!data.live})
       if(dead){model.dispose();return null}
       stats.views++
       model.setRasterSettings({}, {}, lights, null, clear)
@@ -183,8 +182,8 @@ export async function novaDevice(){
           moving=false
           if(data.live.final){shadow?.dispose();shadow=null}
         }
-        data.stream?.flush(device,model.shipVertices)
-        if(work)work.pose(device,model.shipVertices,work.t)
+        data.stream?.flush(device,model.vertexBuffer)
+        if(work)work.pose(device,model.vertexBuffer,work.t)
         const aboard=!!(motion?.night&&!work&&!prefix)
         if(aboard){
           watch??=nightRig(data,motion.plan)
@@ -198,7 +197,6 @@ export async function novaDevice(){
           if(failure)throw failure
           if(dead)return false
           if(aboard)motion.reflectionPass=selected
-          if(localPass!==local)model.setReviewPass(selected)
           localPass=local
         }
         const lighting=motion?.lights||work?.light?.lights||lights
@@ -229,7 +227,7 @@ export async function novaDevice(){
         }
         if(hero&&!shadow){
           const start=performance.now()
-          shadow=sun.bake(data.stream?.bounds??data.vertices,model.shipVertices,lighting[0].direction)
+          shadow=sun.bake(data.stream?.bounds??data.vertices,model.vertexBuffer,lighting[0].direction)
           stats.shadowMs=Math.round((performance.now()-start)*10)/10
           stats.sunMaps=(stats.sunMaps||0)+1
         }
@@ -451,7 +449,7 @@ export async function novaDevice(){
         // Match the last image submitted to the canvas, including camera
         // offset, sea pose, waving sails and the depth after water rendering.
         presented=!work&&!prefix&&ship.parts?.length?{
-          group,parts:ship.parts,vertices:ship.model.shipVertices,world:motion?.world,
+          group,parts:ship.parts,vertices:ship.model.vertexBuffer,world:motion?.world,
           ranges:ship.ranges,count:ship.count,basis:uniforms,w,h,surface:depth
         }:null
         stats.departure=dry?motion.gain:null

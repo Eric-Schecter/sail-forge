@@ -29,7 +29,7 @@ export async function buildLight(device,format){
   const samples=upload(maxGrains*16,GPUBufferUsage.STORAGE)
   let bound,bind,last,grainBind,depthRef,count=0
   function draw(pass,job,world){
-    const buffer=job.ship.model.shipVertices
+    const buffer=job.ship.model.vertexBuffer
     if(buffer!==bound){
       bound=buffer
       grainBind=null
