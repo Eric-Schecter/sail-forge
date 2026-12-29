@@ -121,8 +121,7 @@ function designOf(group,bounds){
 
 function studio(host,nova,fail,query){
   const qa=query.has('qa')
-  // Only an explicit Live link opts into the complete construction sequence.
-  // Use the same decision for starting work, finishing it and launching.
+  // Motion preferences still govern camera drift, sail controls and departure.
   const live=document.documentElement.hasAttribute('data-live')||query.has('live')
   const fullMotion=live&&query.get('motion')==='full'
   const motion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -332,23 +331,18 @@ function studio(host,nova,fail,query){
     if(!yard?.cinematic||!yard.final||yard.stats.last?.t===1000)return
     return new Promise((resolve,reject)=>{
       function visibility(){
-        if(reduceMotion()){
-          yard.skip=true
-          render()
-        }else if(!document.hidden){
+        if(!document.hidden){
           // Resume the remaining assembly on return instead of jumping to launch.
           schedule()
         }
       }
       yard.complete=error=>{
         document.removeEventListener('visibilitychange',visibility)
-        motion.removeEventListener('change',visibility)
         delete yard.complete
         if(error)reject(error)
         else resolve()
       }
       document.addEventListener('visibilitychange',visibility)
-      motion.addEventListener('change',visibility)
       visibility()
     })
   }

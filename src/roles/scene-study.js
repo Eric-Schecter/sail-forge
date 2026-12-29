@@ -708,7 +708,8 @@ export function sceneStudy({nova,view,fail,edit,yardMode}){
   function begin({scope,tasks,fresh,seed,hullSeed,stream=false,constructing=false,finishes,loadingModel}){
     close()
     const mode=scope==='glm'?'glm':scope==='light'?fresh?'light':'plan':fresh?'qwen':'reader'
-    const cinematic=constructing&&!reduce()&&effect!=='light'&&effect!=='scan'
+    // Live construction is the requested output, independent of ambient motion.
+    const cinematic=constructing&&effect!=='light'&&effect!=='scan'
     liveEvents=liveFrames=0
     checkpoints=[]
     session={live:true,stream,cinematic,mode,tasks,total:tasks.length,index:0,stage:'design',n:0,steps:[],parts:tasks.map(()=>[]),fresh,
