@@ -3,6 +3,7 @@
 import {inferHull} from '../loft/index.js'
 import {clip} from './schema.js'
 import {mix} from '../mesh.js'
+import {fairEnds} from './ends.js'
 const ease=t=>t*t*(3-2*t)
 export function stationMap(sections,plan) {
   const h=plan.hull
@@ -39,9 +40,9 @@ export function reshape(sections,plan) {
     const target=rocker<0?1-.068*(1-t)**18-.35*t**14:.18+.82*Math.sin(Math.PI*t)**1.55
     s.keel=mix(s.keel,maxKeel*target,Math.abs(rocker))
   }
-  // A pointed stern still needs a transom wide enough to accept the rudder.
+  // Preserve the original transom clearance only on old designs.
   const ratio=plan.length/plan.beam
-  for(let i=0;i<14;i++){
+  if(plan.endVersion!==2)for(let i=0;i<14;i++){
     const s=result[i],floor=.047*ratio*(1-i/14)
     s.belly=Math.max(s.belly,floor)
     s.width=Math.max(s.width,.84*floor)
@@ -55,6 +56,7 @@ export function reshape(sections,plan) {
     s.belly/=top;s.width/=top
     s.keel*=fairDepth/depth;s.rise*=fairDepth/depth
   }
+  if(plan.endVersion===2)fairEnds(result,plan)
   return result
 }
 export async function loft(plan) {

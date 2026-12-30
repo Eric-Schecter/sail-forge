@@ -1,0 +1,77 @@
+import {cards,cardProgram} from './catalog.js'
+import {modelId,retriever,selection} from './search.js'
+import {predict} from '../mlp/predict.js'
+import {planSeed} from '../loft-plan.js'
+import {normalize} from '../schema.js'
+
+const names=new Map(cards.map(card=>[card.id,card.name]))
+export const cardName=id=>names.get(id)
+const finder=retriever(cards)
+let loading
+async function initialize(){
+  let index
+  try{
+    const res=await fetch(new URL('./index-vectors.json',location.href))
+    if(res.ok)index=await res.json()
+  }catch{/* The browser can rebuild the catalog from the same cards. */}
+  await finder.ready(index)
+}
+
+// V4 extends the V3 structure and V2 free-design paths with a style head.
+// A named reference can anchor an edit. Other prompts go to its free-design
+// network, including briefs without any matching card.
+export async function designBrief({prompt,variation},seed,locks,current){
+  const start=performance.now()
+  const cold=!loading
+  loading??=initialize().catch(e=>{loading=undefined;throw e})
+  try{await loading}
+  catch(e){throw Error('本地文字模型加载失败，请检查网络后重试。',{cause:e})}
+  const loadMs=cold?performance.now()-start:0
+  const prediction=await predict(prompt,planSeed(seed,variation),finder,4)
+  const {version,inheritance,references,overrides,ms,art}=prediction
+  const p={...prediction.plan,loftVersion:2,endVersion:2,deckVersion:2,rigVersion:2,
+    ornamentVersion:2,materialVersion:2}
+  if(locks.size||locks.hull){p.length=current.length;p.beam=current.beam}
+  if(locks.hull){
+    p.hull=current.hull;p.hullMix=current.hullMix;p.seed=current.seed;p.type=current.type;p.armor=current.armor
+  }
+  for(const key of ['rig','deck','paint'])if(locks[key])p[key]=current[key]
+  if(locks.paint||locks.hull){
+    const plating=locks.hull?current.finish:p.finish
+    p.finish={...(locks.paint?current.finish:p.finish),coverage:plating?.coverage,thickness:plating?.thickness}
+  }
+  const anchor=inheritance.active&&references.find(r=>r.name===inheritance.base)
+  const retrieval=anchor?{id:anchor.id,match:anchor.kind}:undefined
+  const network=inheritance.active?'MLP V4 · 母版改造':'MLP V4 · 自由设计'
+  return {version,model:'MLP V4',network,plan:normalize(p),references,inheritance,overrides,retrieval,art,ms,loadMs}
+}
+
+export async function matchBrief(text){
+  const start=performance.now()
+  const cold=!loading
+  loading??=initialize().catch(e=>console.warn('本地向量模型不可用，改用船名和关键词',e))
+  await loading
+  const loadMs=cold?performance.now()-start:0
+  const found=await finder.search(text)
+  const choice=selection(found)
+  if(choice!=='single'){
+    const suggestions=found.filter(r=>choice!=='multiple'||r.alias).map(r=>r.card.name)
+    const reason=choice==='multiple'?'请先选定一种船型。':'没有匹配的船型，请补充船名或特征。'
+    return {message:reason+(suggestions.length?'可以试试「'+suggestions.join('」「')+'」。':'')}
+  }
+  const {card,alias,cosine}=found[0]
+  const retrieval={id:card.id,match:alias?'alias':cosine==null?'keyword':'semantic',cosine}
+  return {retrieval,model:cosine==null?'关键词':modelId,program:cardProgram(card),
+    ms:performance.now()-start-loadMs,loadMs}
+}
+
+// The whole card has already been selected. These are real builder inputs,
+// not a simulated stream of model predictions.
+export async function buildMatch(reading,job,report){
+  report('正在建造'+cardName(reading.retrieval.id))
+  for(const [key,value] of Object.entries(reading.program)){
+    job.observe({key,value,audit:{source:'atlas'}})
+    await job.flush?.()
+  }
+  return reading
+}

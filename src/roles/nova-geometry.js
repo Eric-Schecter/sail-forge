@@ -9,7 +9,7 @@ import {sailGear} from './sail-workshop.js'
 const wrap=v=>v===ClampToEdgeWrapping?1:v===MirroredRepeatWrapping?2:0
 function material(m){
   return validateMaterial({
-    name:m.name,baseColor:[...m.color.toArray(),1],doubleSided:true,normalScale:0,
+    name:m.name,baseColor:[...m.color.toArray(),1],doubleSided:true,normalScale:m.normalMap?(m.normalScale?.x??1):0,
     metallic:m.metalness??0,roughness:m.roughness??.8,
     specularFactor:m.metalness>.2 ? .95 : m.map?.image?.height===768 ? .13 : .43,
     emissive:m.emissive?.toArray()||[0,0,0],
@@ -17,7 +17,18 @@ function material(m){
   })
 }
 
-// The ship has 18+ materials but only four unique color textures. Keep the
+function tile(ctx,img,left,top,w,h,pad){
+  ctx.drawImage(img,left,top,w,h)
+  // Duplicate the last texel at each edge so coarse levels don't add white seams.
+  for(const edge of [0,1]){
+    ctx.drawImage(img,edge*(img.width-1),0,1,img.height,left+(edge?w:-pad),top,pad,h)
+    ctx.drawImage(img,0,edge*(img.height-1),img.width,1,left,top+(edge?h:-pad),w,pad)
+    for(const other of [0,1])
+      ctx.drawImage(img,edge*(img.width-1),other*(img.height-1),1,1,left+(edge?w:-pad),top+(other?h:-pad),pad,pad)
+  }
+}
+
+// The original ship has 18+ materials but only four unique color textures. Keep the
 // metallic/normal/occlusion/emissive default maps tiny instead of allocating a
 // full 1024px square for every slot of all five maps. Each UV rect occupies
 // floats 44..47 of the SDK material record. Color borders protect the mip chain.
@@ -36,14 +47,7 @@ function paintAtlas(data,materials){
   for(const [i,img] of images.entries()){
     const left=i%cols*step+pad,top=Math.floor(i/cols)*step+pad
     const w=Math.min(step-2*pad,img.width),h=Math.min(step-2*pad,img.height)
-    ctx.drawImage(img,left,top,w,h)
-    // Duplicate the last texel at each edge so coarse levels don't add white seams.
-    for(const edge of [0,1]){
-      ctx.drawImage(img,edge*(img.width-1),0,1,img.height,left+(edge?w:-pad),top,pad,h)
-      ctx.drawImage(img,0,edge*(img.height-1),img.width,1,left,top+(edge?h:-pad),w,pad)
-      for(const other of [0,1])
-        ctx.drawImage(img,edge*(img.width-1),other*(img.height-1),1,1,left+(edge?w:-pad),top+(other?h:-pad),pad,pad)
-    }
+    tile(ctx,img,left,top,w,h,pad)
     rects.set(img,[(w-1)/width,(h-1)/height,(left+.5)/width,(top+.5)/height])
   }
   // Constant-color materials sample a neutral texel in the padded oak tile.
@@ -54,14 +58,61 @@ function paintAtlas(data,materials){
   canvas.width=canvas.height=1
 }
 
+// All three surface maps share one UV rectangle in Nova. Our glTF uses
+// the same packed image for metalness (B) and roughness (G). Match image
+// identities, since GLTFLoader can create multiple samplers for one image.
+function finishAtlas(data,materials){
+  const pad=12,tiles=[]
+  const slots=materials.map(m=>{
+    const maps=[m.map?.image,m.normalMap?.image,m.roughnessMap?.image]
+    const image=maps.find(Boolean)
+    if(!image)return null
+    const found=tiles.find(t=>t.maps.every((map,i)=>map===maps[i]))
+    if(found)return found
+    const t={maps,w:2*Math.ceil(image.width/2),h:2*Math.ceil(image.height/2)}
+    tiles.push(t)
+    return t
+  })
+  if(!tiles.length)return
+  // Pack the wide hull at native resolution. Use half-resolution linear
+  // data layers and even offsets so their texels align with the color map.
+  const shelves=[]
+  let height=0,width=0
+  for(const t of tiles.sort((a,b)=>b.h-a.h||b.w-a.w)){
+    let row=shelves.find(r=>r.x+t.w+2*pad<=2400)
+    if(!row){
+      row={x:0,y:height}
+      shelves.push(row)
+      height+=t.h+2*pad
+    }
+    t.x=row.x+pad;t.y=row.y+pad
+    row.x+=t.w+2*pad
+    width=Math.max(width,row.x)
+  }
+  slots.forEach((t,i)=>data.materialRecords.set(t?
+    [(t.w-2)/width,(t.h-2)/height,(t.x+1)/width,(t.y+1)/height]:
+    [0,0,1/width,1/height],i*48+44))
+  for(const [i,neutral] of ['white','#8080ff','white'].entries()){
+    const s=i?2:1,w=width/s,h=height/s
+    const canvas=typeof document==='undefined'?new OffscreenCanvas(w,h):document.createElement('canvas')
+    canvas.width=w;canvas.height=h
+    const ctx=canvas.getContext('2d',{willReadFrequently:true})
+    ctx.fillStyle=neutral;ctx.fillRect(0,0,w,h)
+    for(const t of tiles)if(t.maps[i])tile(ctx,t.maps[i],t.x/s,t.y/s,t.w/s,t.h/s,pad/s)
+    ctx.fillRect(0,0,pad/s,pad/s)
+    data.images[i]={width:w,height:h,pixels:new Uint8Array(ctx.getImageData(0,0,w,h).data.buffer)}
+    canvas.width=canvas.height=1
+  }
+}
+
 export function novaMaterials(materials){
   const data=emptyModelData()
   data.materials=materials.map(material)
   packMaterials(data)
-  // A rectangle in the color atlas has no relation to the empty material
-  // tiles at the other resolutions. Supply constant maps for all those slots.
+  // Keep the unpopulated slots at their SDK defaults.
   data.images=data.images.map(image=>({width:1,height:1,pixels:image.pixels.slice(0,4)}))
-  paintAtlas(data,materials)
+  if(materials.some(m=>m.normalMap||m.roughnessMap))finishAtlas(data,materials)
+  else paintAtlas(data,materials)
   data.cloth=[]
   data.parts=[]
   return data

@@ -1,0 +1,23 @@
+[
+  {"text":"底下用紫铜片层层搭接，吃水线往上照旧。","expect":{"surface":"copper"}},
+  {"text":"两边加装轧制钢板，别带金晃晃的饰物，花纹直接刻在木头上。","expect":{"surface":"steel","trim":"wood"}},
+  {"text":"把木板外面那圈护甲改成锻铁的，原来的装饰留着。","expect":{"surface":"iron","trim":"keep"}},
+  {"text":"拆光外面的铁皮，留着清晰的松木纹理就好。","expect":{"surface":"wood"}},
+  {"text":"船壳漆成煤块那么黑，银制的浮雕要特别显眼。","expect":{"surface":"dark","trim":"silver"}},
+  {"text":"从艏柱到艉廊，所有饰件都用带绿锈的青铜。","expect":{"trim":"bronze"}},
+  {"text":"王后要乘它出席大典，栏杆上那圈花纹请用黄金镶嵌。","expect":{"style":"regal","trim":"gold"}},
+  {"text":"整条船像一只掠过水面的飞燕，别做得笨重。","expect":{"style":"light"}},
+  {"text":"一出现就要有镇住整支舰队的威势，仿佛一座移动的城塞。","expect":{"style":"mighty"}},
+  {"text":"从雾里驶出来像个不祥的幽灵，阴冷又压抑。","expect":{"style":"grim"}},
+  {"text":"刚从造船台上推出来，漆面还能映见码头的倒影。","expect":{"age":"new","gloss":"polished"}},
+  {"text":"多年没人打理，满是海盐蚀痕和一层层翘起的旧漆。","expect":{"age":"old"}},
+  {"text":"把外壳上的反光压下去，远处绝不能看到闪光。","expect":{"gloss":"matte"}},
+  {"text":"船上的花饰不要金也不要银，用核桃木来雕。","expect":{"trim":"wood"}},
+  {"text":"除了给船底裹上铜板，造型风格和花饰都别改。","expect":{"surface":"copper","style":"keep","trim":"keep"}},
+  {"text":"船体材质维持现状，表面重新抛到能当镜子用。","expect":{"surface":"keep","gloss":"polished"}},
+  {"text":"帆换成藏蓝色就行，原有装甲、饰边和风格一样都别动。","expect":{"surface":"keep","trim":"keep","style":"keep"}},
+  {"text":"不用钢板也不用铜板，恢复成木壳，保留原先的雕饰。","expect":{"surface":"wood","trim":"keep"}},
+  {"text":"想让它在炮火中冲在最前面，给水线附近的两舷披上重甲。","expect":{"surface":["steel","iron"]}},
+  {"text":"别做成饱经沧桑的样子，要像刚交付的御用座舰。","expect":{"age":"new","style":"regal"}},
+  {"text":"装饰不要镀金，换成有镜面光泽的纯银。","expect":{"trim":"silver","gloss":"polished"}}
+]

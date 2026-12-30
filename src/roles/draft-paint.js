@@ -1,9 +1,15 @@
-import {CanvasTexture,DoubleSide,MeshStandardMaterial,SRGBColorSpace} from 'three'
+import {CanvasTexture,DoubleSide,MeshStandardMaterial,RepeatWrapping,SRGBColorSpace} from 'three'
 import {mark} from './cloth.js'
 
 // Small orthographic drafting textures. Use the chosen colours as soon as
 // they're known. Before that, everything is drawn in the same blue ink.
 const ink='#0d3448',pale='#9cdee3',gold='#ffc169'
+export const trimTones={
+  bronze:{gold:'#d58846',brass:'#915027'},
+  gold:{gold:'#ffdc7c',brass:'#d59938'},
+  silver:{gold:'#e7f3ff',brass:'#a6bfdb'},
+  wood:{gold:'#b1703b',brass:'#6b351e'}
+}
 function sheet(draw){
   const paper=typeof document==='undefined'?new OffscreenCanvas(224,224):document.createElement('canvas')
   paper.width=paper.height=224
@@ -51,6 +57,21 @@ function planks(c){
   patina.addColorStop(0,'#fcb05d31');patina.addColorStop(.4,'#36180f0a');patina.addColorStop(1,'#180d0ada')
   c.fillStyle=patina;c.fillRect(0,0,768,768)
 }
+// The copper mesh uses repeating world-space UVs. Draw one small tile of
+// staggered courses, leaving the timber visible above the fitted sheets.
+function copper(c){
+  for(let row=0;row<6;row++){
+    const y=row*128
+    c.fillStyle=['#ae5933','#ba653b','#ad5630'][row%3]
+    c.fillRect(0,y,768,128)
+    c.fillStyle='#683720';c.fillRect(0,y,768,4)
+    c.fillStyle='#e79755';c.fillRect(0,y+4,768,3)
+    for(let x=192*(row%2);x<768;x+=384){
+      c.fillStyle='#743d28';c.fillRect(x,y,4,128)
+      for(let j=16;j<128;j+=24)c.fillRect(x+10,y+j,5,5)
+    }
+  }
+}
 function canvas(c,draft,emblem,border,focused){
   const {colors,plan}=draft
   const p={...plan.paint,sail:colors.sail||(draft.scene?'#f1e5c9':'#86c3ce'),gilt:colors.gilt||gold,trim:colors.trim||ink}
@@ -84,23 +105,52 @@ function canvas(c,draft,emblem,border,focused){
 }
 export function drawingMaterials(draft){
   const materials={},colors=draft.colors
+  const {armor,finish}=draft.plan
+  const trim=trimTones[finish?.trimMaterial]
+  // An explicit broad belt also changes the exposed plating. Older
+  // designs without coverage keep their original timber draft.
+  const full=(armor==='iron'||armor==='steel')&&finish?.coverage>=75
   const palette={
     hull:'#ffffff',deck:'#6aabb5',paint:colors.trim||'#287991',gold:pale,brass:'#7bc4d2',
+    armor:'#497a91',steel:'#a8d6e3',
     oak:'#418298',walnut:ink,black:'#081f2a',red:colors.ink||'#8dd3d9',spar:'#bfe5e2',
     cannon:'#5894a6',window:'#113244',hemp:'#e1ffff',lamp:'#d7ffff',tar:'#1e5265',
     hot:'#eb9636',wire:'#97e1e9',cord:'#61a2b0',canvas:'#ffffff',edged:'#ffffff',rose:'#ffffff'
   }
   if(draft.scene)Object.assign(palette,{
     deck:'#c28f58',paint:colors.trim||'#204963',gold:'#efb159',brass:'#ecb459',
+    armor:armor==='iron'?'#544e4b':'#607588',steel:'#a5b4c1',
     oak:'#a05c2f',walnut:'#4c2619',black:'#140f15',red:colors.ink||'#852f23',spar:'#884121',
     cannon:'#35343a',window:'#0e3047',hemp:'#e1be91',lamp:'#ffc369',tar:'#24191b',
     hot:draft.accent||'#ffb83b',wire:'#d39a54',cord:'#55362a',via:draft.via?.color
   })
+  if(draft.scene&&trim)Object.assign(palette,trim)
+  if(armor==='copper')Object.assign(palette,draft.scene?
+    {armor:'#ffffff',steel:'#d58b50'}:{armor:'#a27358',steel:'#ffcb91'})
   function material(id){
     if(materials[id])return id
     const opts={name:'Draft / '+id,color:palette[id]||pale,side:DoubleSide,roughness:.88}
-    if(id==='hull')opts.map=sheet(draft.scene?planks:hull)
+    if(id==='hull'){
+      if(draft.scene&&full)Object.assign(opts,{color:draft.plan.paint.wood,metalness:.58,roughness:.55})
+      else opts.map=sheet(draft.scene?planks:hull)
+    }
+    if(draft.scene&&(id==='armor'||id==='steel'))Object.assign(opts,{metalness:.56,roughness:id==='steel'?.38:.6})
+    if(draft.scene&&id==='armor'&&armor==='copper'){
+      opts.map=sheet(copper)
+      opts.map.wrapS=opts.map.wrapT=RepeatWrapping
+    }
     if(draft.scene&&['hot','gold','brass'].includes(id))Object.assign(opts,{roughness:.4,metalness:.35})
+    if(draft.scene&&trim&&(id==='gold'||id==='brass')){
+      const timber=finish.trimMaterial==='wood'
+      opts.metalness=timber?0:.63
+      opts.roughness=timber?.74:.35
+    }
+    if(draft.scene&&Number.isFinite(finish?.gloss)&&
+        ['hull','paint','deck','oak','walnut','spar','gold','brass','armor','steel'].includes(id)){
+      const wear=.01*(finish.age??0)*(1-.0081*(finish.care??0))
+      const polished=opts.metalness>.2?.167:id==='deck'?.493:.251
+      opts.roughness=.972+(polished-.972)*finish.gloss*.01*(1-.48*wear)
+    }
     if(['canvas','rose','edged','focused'].includes(id)){
       opts.map=sheet(c=>canvas(c,draft,id==='rose',id==='canvas'?0:draft.plan.paint.border,id==='focused'))
       opts.color='#ffffff'

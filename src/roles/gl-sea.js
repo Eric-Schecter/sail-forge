@@ -11,6 +11,7 @@ uniform highp sampler2D frame;
 uniform float exposure;
 uniform highp sampler2D hullDepth;
 uniform vec4 lamp[9];
+uniform float ghostTint;
 uniform int count;
 uniform bool dark;
 out vec4 color;
@@ -30,7 +31,7 @@ void main(){
       vec2 d=(pt-l.xy)/l.w;
       float r=dot(d,d);
       if(r>12.||texelFetch(hullDepth,ivec2(l.xy),0).r<l.z)continue;
-      c+=vec3(1.,.44,.105)*(.29*exp(-r)+1.6*exp(-120.*r));
+      c+=mix(vec3(1.,.44,.105),vec3(.12,.96,.54),ghostTint)*(.29*exp(-r)+1.6*exp(-120.*r));
     }
   }
   color=vec4(c,1.);
@@ -44,7 +45,7 @@ export function finishSea(gl){
     gl.uniform1i(loc('frame'),0)
     gl.uniform1i(loc('hullDepth'),1)
     gl.useProgram(null)
-    const exposure=loc('exposure')
+    const exposure=loc('exposure'),tint=loc('ghostTint')
     return {draw({color,opaque},camera,motion,night){
       const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
       gl.activeTexture(gl.TEXTURE0)
@@ -54,6 +55,7 @@ export function finishSea(gl){
       gl.useProgram(pass)
       gl.uniform1f(exposure,motion.exposure)
       gl.uniform1i(dark,motion.night)
+      gl.uniform1f(tint,motion.ghostTint??0)
       const lights=[]
       if(motion.night){
         camera.updateMatrixWorld()

@@ -26,11 +26,13 @@ function assemblySpans(parts,work,plan,review,spars){
   const spans=[]
   const masts=plan.rig.masts,n=masts.length
   const row=(op,first,start,end,invert=false,boards=1)=>{
-    const stride=6*op.nx
+    const rows=op.args[5]?.rows
     for(let j=0;j<op.ny;j++){
       const index=invert?op.ny-1-j:j
+      const stride=rows?3*(rows[j+1]-rows[j]):6*op.nx
+      const offset=rows?3*rows[j]:j*stride
       for(let k=0;k<boards;k++){
-        const a=first+j*stride+k*stride/boards
+        const a=first+offset+k*stride/boards
         // The neighbouring strakes have staggered butt joints. Port and
         // starboard share the same building course at the keel.
         const order=j%2?boards-1-k:k
@@ -90,8 +92,11 @@ function assemblySpans(parts,work,plan,review,spars){
       if(op.deck)return row(op,first,at+6,at+19)
       return put(at+fraction*15)
     }
+    if(part==='Quarterdeck'||part==='Forecastle')return put(365+fraction*35)
+    if(part==='Deck stairs')return put(400+fraction*19)
+    if(part==='Working deck'||part==='Thwarts')return put(410+fraction*31)
     if(part==='Sterncastle')return put(385+fraction*26)
-    if(part==='Stern gallery')return put((review?423:932)+fraction*(review?52:23))
+    if(part==='Stern gallery'||part==='Hull relief')return put((review?423:932)+fraction*(review?52:23))
     if(part==='Stern rail')return put(415)
     if(part==='Deck fittings')return put(407+fraction*44)
     if(part==='Oarlocks')return put(441+fraction*12)

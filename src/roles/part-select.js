@@ -3,6 +3,7 @@ import {Matrix4,Raycaster,Vector3} from 'three'
 const sails=new Set(['Square sails','Lateen','Gaff sails','Battened sails'])
 const stations=new Set([...sails,'Masts','Yards','Standing rigging','Pennants'])
 const controls={
+  'Hull relief':'deck.decor',
   Beakhead:'deck.beak',Figurehead:'deck.beak','Carved serpent':'deck.beak',
   'Stern rail':'deck.gallery','Stern gallery':'deck.gallery',
   Sterncastle:'deck.cabin','Sun canopy':'deck.cabin',Broadside:'deck.guns',

@@ -26,7 +26,7 @@ if(!vert?.includes('fn VSMain')||!directionalFrag?.includes('fn PSMain')||!frag?
 export const novaNotices=[
   'Nova Render Web '+version+' / @nova/render-web / UNLICENSED',
   'https://github.com/Eric-Schecter/nova-render/releases/tag/v'+version,
-  'Revision '+sourceCommit+'. No open-source license is provided. Local evaluation build.',
+  'Revision '+sourceCommit+'. No open-source license is provided.',
   'Includes Nova ModelView, directional and local-light forward PBR, OceanPass, OceanWaves and precompiled WGSL and WebGL 2 GLSL.',
   ...['AgX-LICENSE.txt','FXAA-NOTICE.txt','SMAA-LICENSE.txt'].map(f=>read('licenses/'+f)),
 ].join('\n\n')

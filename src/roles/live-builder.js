@@ -81,8 +81,13 @@ function equal(a,b){
 }
 function geometryFor(ops,previous,finishes,scale){
   const entries=[]
+  const mat=finishes[ops[0].name]
+  // A V1/V2 swap may retain every position while changing UV layout and
+  // tangent requirements. Reuse those buffers across finish sliders only.
+  const projected=!!mat.project
   let same=previous?.scale===scale&&previous.entries.length===ops.length&&
-    previous.colors===finishes[ops[0].name].vertexColors&&!!previous.geometry.attributes.uv===!!finishes[ops[0].name].map
+    previous.projected===projected&&!!previous.geometry.attributes.tangent===!!mat.normalMap&&
+    previous.colors===mat.vertexColors&&!!previous.geometry.attributes.uv===!!mat.map
   for(const [k,op] of ops.entries()){
     const old=previous?.entries[k],{args,kind}=op
     let values
@@ -90,7 +95,8 @@ function geometryFor(ops,previous,finishes,scale){
       const [,nx,ny,fn,flip]=args
       values=[]
       for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++)values.push(fn(i/nx,j/ny,i,j))
-      same&&=old.kind===kind&&nx===old.args[1]&&ny===old.args[2]&&flip===old.args[4]&&equal(values,old.values)
+      same&&=old.kind===kind&&nx===old.args[1]&&ny===old.args[2]&&flip===old.args[4]&&
+        equal(args[5]?.faces,old.args[5]?.faces)&&equal(values,old.values)
     }else same&&=old.kind===kind&&equal(args,old.args)
     entries.push({kind,args,values})
   }
@@ -101,11 +107,11 @@ function geometryFor(ops,previous,finishes,scale){
     const {kind,args,values}=entry
     if(values){
       const [m,nx,ny,,flip]=args
-      entry.range=shop.grid(m,nx,ny,(_,__,i,j)=>values[j*(nx+1)+i],flip)
+      entry.range=shop.grid(m,nx,ny,(_,__,i,j)=>values[j*(nx+1)+i],flip,args[5])
     }else entry.range=shop[kind](...args)
   }
   const mesh=shop.finish(scale).children[0]
-  return {geometry:mesh.geometry,entries,colors:mesh.material.vertexColors,scale}
+  return {geometry:mesh.geometry,entries,colors:mesh.material.vertexColors,projected,scale}
 }
 
 export function liveBuilder(){
@@ -115,25 +121,29 @@ export function liveBuilder(){
     const started=performance.now()
     const {plan,done}=input
     const {type,length,beam,seed,paint,rig}=plan
-    const signature=[type,length,beam,seed,plan.hullMix].join('|')
+    const signature=[type,length,beam,seed,plan.hullMix,plan.loftVersion,
+      plan.loftVersion===2?JSON.stringify(plan.hull):''].join('|')
     const decode=signature!==latent
     if(decode){
       decoded=await inferHull(plan)
       decodeMs+=decoded.ms
       latent=signature
     }
-    const shape=JSON.stringify(plan.hull)
+    const shape=JSON.stringify([plan.hull,plan.endVersion,plan.endVersion===2&&[plan.deck.gallery,plan.deck.raised]])
     if(decode||shape!==profile){sections=reshape(decoded.sections,plan);profile=shape}
     const main=rig.masts.reduce((a,b)=>a&&a.h>=b.h?a:b,null)
-    const dye=JSON.stringify([paint,main?.sail,!!plan.deck.bulwark])
+    const dye=JSON.stringify([paint,main?.sail,!!plan.deck.bulwark,plan.armor,
+      plan.materialVersion===2?[signature,shape,plan.finish,rig.masts.map(m=>m.sail)]:null])
     if(finishKey!==dye){
-      palette=materials(paint,main?.sail,plan.deck.bulwark)
+      palette=materials(paint,main?.sail,plan.deck.bulwark,plan,sections)
       finishKey=dye
     }
     // A pure dye change or a confirmation of the current constraints
     // does not even resample grids. Device and hem can affect batching.
     const gauges=input.widthPending&&rig.masts.map((_,i)=>input.fields['s'+i])
-    const identity=JSON.stringify([signature,shape,plan.role,plan.deck,rig,paint.emblem,
+    const identity=JSON.stringify([signature,shape,plan.role,plan.deck,rig,paint.emblem,plan.materialVersion,plan.ornamentVersion,plan.armor,
+      plan.finish?.coverage,plan.finish?.thickness,
+      plan.finish?.tatter,plan.finish?.ghostlight,
       !!palette.edged,input.phase,input.stationsOnly,input.foreReady,gauges])
     const retained=!done&&layout?.identity===identity
     if(!retained){

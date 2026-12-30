@@ -247,7 +247,7 @@ export function processPlayer({nova,view,nameFor,select,fail}){
   // no invented progress or guessed model output while WebGPU is busy.
   function begin(opts){
     const {tasks,scope,fresh}=opts
-    const mode=scope==='glm'?'glm':scope==='light'?fresh?'light':'plan':fresh?'qwen':'reader'
+    const mode=scope==='mlp'?'plan':scope==='glm'||scope==='atlas'?scope:scope==='light'?fresh?'light':'plan':fresh?'qwen':'reader'
     task={...opts,mode,index:0,report:'读取设计要求',steps:tasks.map(()=>[]),seen:0}
     if(auto.checked&&!opts.inline)reopen()
   }

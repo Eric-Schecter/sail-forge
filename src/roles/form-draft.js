@@ -4,6 +4,7 @@ import {Vector3} from 'three'
 import {draftSections} from '../loft/index.js'
 import {reshape} from '../design/shape.js'
 import {surfaceProgram} from './surface-program.js'
+import {trimTones} from './draft-paint.js'
 
 const vec=(...p)=>new Vector3(...p)
 const muted=[.36,.78,.8],main=[.67,.98,.94],edge=[1,.79,.33]
@@ -51,6 +52,8 @@ export function formDraft(input){
     const bow=all||f.stem
     const depth=all||f.free
     const tail=all||f.stern
+    const trim=trimTones[plan.finish?.trimMaterial]
+    const copper=plan.armor==='copper'
     const mid=Math.round(plan.hull.peak*64/100)
     if(breadth){
       line(at(skins[0],mid,18),at(skins[1],mid,18),'beam',true)
@@ -69,6 +72,19 @@ export function formDraft(input){
     if(breadth&&!depth)for(const side of skins)section(side,mid,'beam')
     for(const op of ops){
       const {part,name,kind,args,station}=op
+      // Follow the outer rims and raised straps of the actual armor belt.
+      // Leave each rivet and the hidden plate returns to the solid preview.
+      if(depth&&part==='Hull'&&kind==='grid'&&copper&&name==='armor'){
+        // Follow the measured sheathing edge on each side and both caps.
+        rim(op,op.ny,'free',true,tone('#cf7841'))
+        rim(op,0,'free')
+      }
+      if(depth&&part==='Hull'&&kind==='grid'&&!copper&&name==='steel'){
+        if(op.ny===1)rim(op,op.ny,'free')
+        else if(op.ny>op.nx)section(op,1,'free')
+      }
+      if(trim&&depth&&part==='Hull'&&kind==='tube'&&name==='gold'&&op.note==='舷侧护条与金边')
+        curve(args[1].length-1,2,i=>args[1][i],'detail',true,tone(trim.gold))
       if(op.deck){
         const first=at(op,0,0),last=at(op,op.nx,0)
         const id=last.x<0?'aft':first.x>0?'fore':'deck'

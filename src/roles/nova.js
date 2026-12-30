@@ -282,7 +282,8 @@ export async function novaDevice(){
     ctx.configure({device,format,alphaMode:'premultiplied'})
     // Base presentation plus the two long banks of a covered rowing deck.
     const nightOffset=64+56*4
-    const globals=device.createBuffer({size:(nightOffset+4+9*4)*4,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})
+    const tintOffset=nightOffset+4+9*4
+    const globals=device.createBuffer({size:(tintOffset+4)*4,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})
     let post,postBind
     let ms,depth,color,dry,bind,active,mask,width,height,revision=0
     let picker,presented
@@ -421,6 +422,7 @@ export async function novaDevice(){
         if(motion.night){
           uniforms.set([1,...motion.lights[0].direction],nightOffset)
           if(motion.lamps)uniforms.set(motion.lamps,nightOffset+4)
+          uniforms[tintOffset]=motion.ghostTint??0
         }
         if(strokes){
           uniforms[60]=strokes.length/8

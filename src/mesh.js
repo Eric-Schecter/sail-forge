@@ -19,17 +19,21 @@ export function workshop(materials,record) {
   const batches = new Map()
   let part = 'Hull'
   let detail,latest
-  const batch = m => {
+  const batch = (m,kind,a,b) => {
     const key = part+' / '+m
     if (!batches.has(key)) batches.set(key, {m,p:[],uv:[],colors:[],ix:[]})
     const entry=batches.get(key)
+    // A material can project its grain in the primitive's own coordinates.
+    // Do this before batching so the incremental and GLB paths agree.
+    entry.project=materials?.[m]?.project?.(part,kind,a,b)
     latest=key
     record?.(key,entry.ix,detail)
     return entry
   }
   function vertex(b,p,u=0,v=0,k=1) {
     b.p.push(p.x,p.y,p.z)
-    b.uv.push(u,v)
+    if(b.project)b.project(b.uv,u,v,p)
+    else b.uv.push(u,v)
     const shade=min(1,max(0,k))
     b.colors.push(shade,shade,shade)
     return b.p.length/3-1
@@ -37,8 +41,8 @@ export function workshop(materials,record) {
   function quad(b,i,j,k,l) { b.ix.push(i,j,l,j,k,l) }
   // A grid may be filled in several calls. Row zero lays out the first
   // boundary and subsequent rows create the same two triangles per cell.
-  function openGrid(m,nx,ny,fn,flip=false) {
-    const b = batch(m), w=nx+1, first=b.p.length/3
+  function openGrid(m,nx,ny,fn,flip=false,cut) {
+    const b = batch(m,'grid',nx,ny), w=nx+1, first=b.p.length/3
     let next=0,faces=0
     const range={mesh:part+' / '+m,first,nx,ny}
     function fill(last){
@@ -50,28 +54,52 @@ export function workshop(materials,record) {
       }
     }
     function throughFace(end){
-      const until=min(2*nx*ny,end)
+      const until=min(cut?.faces.length??2*nx*ny,end)
       for(;faces<until;faces++){
-        const cell=faces>>1,row=Math.floor(cell/nx)+1,offset=cell+row+nx+1
+        // Cut panels omit faces, never lattice points. Wind, lines and
+        // morphs still address precisely the same (row,column) vertices.
+        const face=cut?cut.faces[faces]:faces
+        const cell=face>>1,row=Math.floor(cell/nx)+1,offset=cell+row+nx+1
         fill(offset)
         const k=first+offset,a=flip?k-1:k-w,c=flip?k-w:k-1
-        if(faces&1)b.ix.push(a,k,c)
+        if(face&1)b.ix.push(a,k,c)
         else b.ix.push(k-w-1,a,c)
       }
       return range
     }
     function through(row){
       if(!row)fill(nx)
-      return throughFace(row*nx*2)
+      return throughFace(cut?cut.rows[row]:row*nx*2)
     }
     return {range,through,throughFace}
   }
-  function grid(m,nx,ny,fn,flip=false){
-    return openGrid(m,nx,ny,fn,flip).through(ny)
+  function grid(m,nx,ny,fn,flip=false,cut){
+    return openGrid(m,nx,ny,fn,flip,cut).through(ny)
   }
-  function endCap(m,rows,flip) {
-    const b=batch(m)
+  function endCap(m,rows,flip,spans=1,camber) {
+    const b=batch(m,'cap',flip)
     const face=(a,c,d)=>flip?b.ix.push(a,d,c):b.ix.push(a,c,d)
+    // Match the deck's transverse subdivisions. Only the keel vertex is
+    // shared by the first fan. Both outer edges come straight from the skin.
+    if(spans>1){
+      let previous=vertex(b,rows[0],.325,0)
+      for(let j=1;j<rows.length;j++){
+        const p=rows[j],v=j/(rows.length-1),first=b.p.length/3
+        for(let i=0;i<=spans;i++){
+          const q=2*i/spans-1
+          const x=p.x+(camber?.[j]??0)*(1-q*q)
+          const k=vertex(b,vec(x,p.y,p.z*q),.65*i/spans,v*1.42,.58+.4*v)
+          if(!i)continue
+          if(j===1)face(previous,k,k-1)
+          else{
+            face(previous+i-1,previous+i,k-1)
+            face(previous+i,k,k-1)
+          }
+        }
+        previous=first
+      }
+      return
+    }
     let left=vertex(b,rows[0],.325,0),right=left
     for(let i=1;i<rows.length;i++){
       const p=rows[i],v=i/(rows.length-1)
@@ -83,7 +111,7 @@ export function workshop(materials,record) {
     }
   }
   function box(m,p,w,h,d,ry=0,rz=0) {
-    const b=batch(m), q=new T.Quaternion().setFromEuler(new T.Euler(0,ry,rz))
+    const b=batch(m,'box',w,h), q=new T.Quaternion().setFromEuler(new T.Euler(0,ry,rz))
     const pts=Array.from({length:8},(_,i)=>vec(i&1?w/2:-w/2, i&2?h/2:-h/2, i&4?d/2:-d/2).applyQuaternion(q).add(p))
     for (const [a,c,e,f] of [[4,5,7,6],[1,0,2,3],[2,6,7,3],[0,1,5,4],[5,1,3,7],[0,4,6,2]]) {
       const n=b.p.length/3
@@ -92,7 +120,7 @@ export function workshop(materials,record) {
     }
   }
   function tube(m,pts,r,n=6,end=r) {
-    const b=batch(m), steps=pts.length-1
+    const b=batch(m,'tube',pts,r), steps=pts.length-1
     let A, index=b.p.length/3
     for(let i=0;i<=steps;i++) {
       const dir=pts[min(steps,i+1)].clone().sub(pts[max(0,i-1)]).normalize()
@@ -123,7 +151,7 @@ export function workshop(materials,record) {
     return tube(m,sample(6,t=>a.clone().lerp(b,t).add(vec(0,-sag*4*t*(1-t),0))),r,5)
   }
   function bead(m,p,r,h=r,d=r) {
-    const b=batch(m),n=10
+    const b=batch(m,'bead'),n=10
     const south=vertex(b,vec(p.x,p.y-h,p.z))
     for(let row=1;row<6;row++){
       const l=(row/6-.5)*PI
@@ -150,6 +178,22 @@ export function workshop(materials,record) {
       g.setIndex(ix)
       g.scale(scale,scale,scale)
       g.computeVertexNormals()
+      if(materials[m].normalMap){
+        g.computeTangents()
+        // Some end closures have collapsed UVs. Export a valid local frame
+        // at their tips without splitting vertices or changing the silhouette.
+        const {normal,tangent}=g.attributes,v=new T.Vector3()
+        for(let i=0;i<tangent.count;i++){
+          const length=v.fromBufferAttribute(tangent,i).lengthSq()
+          if(Math.abs(length-1)<.00005)continue
+          const x=normal.getX(i),y=normal.getY(i),z=normal.getZ(i)
+          if(Math.abs(x)<.85)v.set(0,z,-y)
+          else v.set(y,-x,0)
+          if(!v.lengthSq())v.set(1,0,0)
+          v.normalize()
+          tangent.setXYZW(i,v.x,v.y,v.z,1)
+        }
+      }
       const mesh=new T.Mesh(g,materials[m])
       mesh.name=name
       mesh.castShadow=mesh.receiveShadow=true

@@ -1,10 +1,12 @@
-import weights from '../loft/weights.js'
+import {decoderWeights} from '../loft/index.js'
+import {axes} from '../loft/conditions.js'
 import {activationLight,scoreLight,contributionLight} from './signal-light.js'
 
 // The CPU implementation and the WGSL kernel share the same row-major
 // parameters, with one bias following each row. Keep only the two largest
 // absolute incoming products per neuron for readability. Biases are excluded.
 export function connections(vectors,limit=2){
+  const weights=decoderWeights(vectors)
   const layers=[vectors.input,...vectors.hidden,vectors.output]
   const links=[[]],rms=[0]
   let offset=0,nonzero=0
@@ -28,9 +30,13 @@ export function connections(vectors,limit=2){
 }
 const tones=['#ffca79','#77dee2']
 export const layerNames=['条件输入','隐藏层 1','隐藏层 2','控制值输出']
-const inputNames=['卡拉维尔','盖伦','荷兰商船','归一化长宽比','归一化船长',...Array.from({length:6},(_,i)=>'种子采样 '+(i+1))]
-export function nodeName(k,i){
-  if(k===0)return inputNames[i]
+const basic=['卡拉维尔','盖伦','荷兰商船','归一化长宽比','归一化船长']
+const shape={peak:'最宽位置',stern:'船尾宽窄',entry:'船首丰满度',waist:'后段丰满度',mid:'干舷高度',
+  bow:'船首上翘',tail:'船尾上翘',draft:'吃水深度',round:'舭部圆度',tuck:'舷侧内倾',rake:'艏柱斜度',rocker:'龙骨纵向弧度'}
+const seed=Array.from({length:6},(_,i)=>'种子采样 '+(i+1))
+const original=[...basic,...seed],extended=[...basic,...axes.map(k=>shape[k]),...seed]
+export function nodeName(k,i,inputs=original.length){
+  if(k===0)return (inputs===extended.length?extended:original)[i]
   if(k===3)return ['甲板宽','舷弧','吃水','腹宽','饱满度'][Math.floor(i/11)]+' · 控制点 '+(i%11+1)
   return layerNames[k]+' · 节点 '+(i+1)
 }
@@ -79,7 +85,7 @@ export function decoderView(c,w,h,data,layer){
       c.fillStyle=ready?'#153749':'#1b3645';c.fill()
       c.strokeStyle=ready?'#77aec1':'#5471808c';c.lineWidth=.9;c.stroke()
       if(ready){
-        dots.push({x:cx,y:cy,name:nodeName(k,i),value})
+        dots.push({x:cx,y:cy,name:nodeName(k,i,layers[0].length),value})
         c.globalAlpha=k===0||k===3?scoreLight(value):activationLight(value)
         c.fillStyle=tones[+(value<0)];if(value)c.fill()
         if(!k&&!small){c.globalAlpha=1;text(value.toFixed(2),cx-43,cy,'#ebeff1',12)}

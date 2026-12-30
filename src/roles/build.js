@@ -1,11 +1,13 @@
 import {workshop} from '../mesh.js'
 import {enamel,palette} from '../paint.js'
 import {outfit,ledSheets} from './outfit.js'
-import {names,namesByRole,normalize} from './schema.js'
+import {names,namesByRole,normalize,defaultFinish} from './schema.js'
 import {shipwright} from '../design/hull.js'
 import {rig} from '../design/rig.js'
 import {loft} from '../design/shape.js'
 import {dress} from './cloth.js'
+import {weatherShip} from '../design/finishes.js'
+import {tintGlass} from '../design/ghostlight.js'
 import {sailWorkshop} from './sail-workshop.js'
 import {bindBank} from './oar-drive.js'
 import {constructionLog} from './construction-log.js'
@@ -13,7 +15,7 @@ import {surfaceProgram,surfaceBuilder} from './surface-program.js'
 import {verifiedLayout,deckPlan} from './refit-layout.js'
 export {destroy} from '../generator.js'
 export {binary} from './export-motion.js'
-export function materials(p,form,battery){
+export function materials(p,form,battery,plan,sections,bare=false){
   const m=palette(p.index)
   for(const [name,key] of Object.entries({hull:'wood',paint:'trim',red:'ink',canvas:'sail',rose:'sail',gold:'gilt'})){
     m[name].color.set(p[key])
@@ -24,7 +26,10 @@ export function materials(p,form,battery){
     m.brass.color.set('#bc8443')
     m.lamp.emissive.set('#a54e19')
   }
-  dress(m,p,form)
+  dress(m,p,form,plan?.finish?.ghostlight)
+  if(plan?.materialVersion===2)weatherShip(m,plan,sections,bare)
+  else if(plan?.armor)weatherShip(m,{...plan,finish:defaultFinish},sections,bare)
+  tintGlass(m,plan)
   return m
 }
 export async function construct(input,notify,placement){
@@ -35,7 +40,7 @@ export async function construct(input,notify,placement){
   const {sections,backend,ms,vectors}=await loft(plan)
   notify?.('finish',{sections,vectors})
   const main=plan.rig.masts.reduce((a,b)=>a&&a.h>=b.h?a:b,null)
-  const finishes=materials(plan.paint,main?.sail,plan.deck.bulwark)
+  const finishes=materials(plan.paint,main?.sail,plan.deck.bulwark,plan,sections)
   const log=constructionLog()
   const program=globalThis.document?.documentElement.hasAttribute('data-form')?
     surfaceProgram(plan,sections,!!finishes.edged,false,layout):null

@@ -11,13 +11,13 @@ const snapshot=v=>v?.isVector3?v.clone():Array.isArray(v)?v.map(snapshot):v
 const facesOf=(kind,a)=>{
   const tube=(steps,sides)=>2*(steps+1)*sides-4
   switch(kind){
-    case 'grid':return 2*a[1]*a[2]
+    case 'grid':return a[5]?.faces.length??2*a[1]*a[2]
     case 'tube':return tube(a[1].length-1,a[3]??6)
     case 'rod':return tube(1,a[4]??8)
     case 'rope':return tube(a[3]===0?1:6,5)
     case 'box':return 12
     case 'bead':return 100
-    case 'endCap':return 2*(a[1].length-1)-1
+    case 'endCap':return (2*(a[1].length-1)-1)*(a[3]??1)
   }
 }
 export function surfaceProgram(plan,sections,edged,measureOnly=false,layout){
@@ -86,7 +86,8 @@ export function surfaceProgram(plan,sections,edged,measureOnly=false,layout){
       const begin=weight,duration=skin?1480:sheet?620:395
       for(let face=1;face<=op.count;face++){
         weight=begin+duration*face/op.count
-        tasks.push({kind:'row',op,index:Math.ceil(face/(2*op.nx)),face,weight})
+        const source=op.args[5]?.faces[face-1]??face-1
+        tasks.push({kind:'row',op,index:1+Math.floor(source/(2*op.nx)),face,weight})
       }
     }else{
       const units=op.kind==='grid'?Math.min(135,op.count*.26):
@@ -141,7 +142,7 @@ export function surfaceBuilder(program,materials,record,onWrite){
       if(kind==='row'){
         const values=cache.get(op.id)
         if(!values||values.length!==(op.nx+1)*(op.ny+1))throw Error('曲面取样未完成')
-        active.grid=shop.openGrid(op.name,op.nx,op.ny,(_,__,i,j)=>values[j*(op.nx+1)+i],op.args[4])
+        active.grid=shop.openGrid(op.name,op.nx,op.ny,(_,__,i,j)=>values[j*(op.nx+1)+i],op.args[4],op.args[5])
       }
     }
     if(kind==='row')active.grid.throughFace(task.face)

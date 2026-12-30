@@ -3,7 +3,7 @@ const sides=[-1,1]
 
 // A lenticular leaf. The ridge and both returns are modelled surfaces;
 // a grazing light still picks up the carving without a normal map.
-function leaf(shop,point,across,normal,width,depth,material='gold'){
+export function leaf(shop,point,across,normal,width,depth,material='gold'){
   for(const side of sides)shop.grid(material,9,4,(u,v)=>{
     const a=PI*v,r=.025+.975*sin(u*PI)**.76
     return point(u).addScaledVector(across,width*r*cos(a))
@@ -78,9 +78,39 @@ export function spur(shop,d,{skin,deck,floor,bow,heel}){
   return seat
 }
 
+// Long-necked waterbird on a timber seat. The sweep is measured in tenths
+// of workshop units and can be varied without changing the rest of the bow.
+export function carvedSwan(shop,seat,neck){
+  const {part,bead,rod,tube}=shop
+  part('Figurehead')
+  shop.note?.('金天鹅与羽饰')
+  const H=neck/10
+  const at=(x,y,z=0)=>seat.clone().add(vec(x,y,z))
+  bead('brass',at(.12,.38),1.12,.45,.47)
+  bead('gold',at(.61,.59),.77,.56,.46)
+  const point=(t,z=0)=>at(.87+1.67*t+.46*sin(2*PI*t),.53+H*(t-.13*t**5),z)
+  tube('gold',sample(48,t=>point(t)),.46,14,.205)
+  const head=(x,y,z=0)=>point(1).add(vec(x,y,z))
+  bead('gold',head(.19,0),.54,.36,.32)
+  rod('brass',head(.52,-.03),head(1.22,-.25),.225,10,.036)
+  rod('red',head(.5,-.16),head(1.21,-.28),.105,8,.013)
+  for(const s of sides){
+    bead('black',head(.36,.064,s*.29),.091)
+    bead('gold',head(.38,.092,s*.371),.021)
+    tube('brass',sample(40,t=>point(t,s*(.459-.257*t))),.038,7)
+    for(let i=0;i<7;i++){
+      const f=i/6
+      leaf(shop,t=>at(.68-t*(3.52-1.46*f),.32+t*(.54+1.66*f)+.26*t**3,
+        s*(.39+.18*sin(PI*t))),vec(0,1,0),vec(0,0,s),.16,.081,i%2?'gold':'brass')
+    }
+    tube('gold',sample(20,t=>head(.13-1.03*t,.24+.61*t**2,.12*s)),.137,9,.023)
+    bead('red',at(.32,.61,.472*s),.117,.17,.069)
+  }
+}
+
 // Cast in the round. Vary the sections along the limbs for the greaves,
 // wrist guards, knuckles and folded tunic instead of scaling one cylinder.
-export function victory(shop,origin,scale=1){
+export function victory(shop,origin,scale=1,spread=0){
   const {part,rod,bead,tube,grid}=shop
   part('Figurehead')
   shop.note?.('鎏金胜利女神与长矛')
@@ -160,15 +190,16 @@ export function victory(shop,origin,scale=1){
     oval('gold',...hand,.083,.091,.073)
     for(let j=0;j<4;j++)oval('gold',hand[0]-.058+j*.041,hand[1]+.009,hand[2]+s*.042,.023,.073,.041)
     // Swept feather vanes, rooted in a raised shoulder.
-    curve('brass',u=>at(-.165-1.477*u,1.301+.567*u+.192*sin(PI*u),s*(.154+.463*u)),.173,.038)
+    curve('brass',u=>at(-.165-1.477*u,1.301+(.567+spread*.73)*u+.192*sin(PI*u),s*(.154+(.463+spread*.54)*u)),.173,.038)
     for(let j=0;j<9;j++){
       const k=j/8
-      const arc=u=>at(-.104-(1.96-.839*k)*u,1.34+(.807-1.3*k)*u+.239*sin(PI*u),s*(.146+.417*u+.102*k))
+      const reach=spread*(1-.79*k)
+      const arc=u=>at(-.104-(1.96-.839*k+.42*reach)*u,1.34+(.807-1.3*k+1.09*reach)*u+.239*sin(PI*u),s*(.146+(.417+.73*reach)*u+.102*k))
       leaf(shop,arc,vec(.28-.46*k,1,0).multiplyScalar(scale),vec(0,0,scale*s),.154,.068,j%2?'brass':'gold')
       curve('gold',u=>arc(u).add(vec(0,0,.062*s*scale)),.029,.009,5)
     }
     for(let j=0;j<6;j++){
-      const arc=t=>at(-.165-(.892-.081*j)*t,1.295+(.563-.164*j)*t+.082*sin(t*PI),s*(.317+.169*t))
+      const arc=t=>at(-.165-(.892-.081*j)*t,1.295+(.563-.164*j+spread*(.58-.07*j))*t+.082*sin(t*PI),s*(.317+(.169+spread*.23)*t))
       leaf(shop,arc,vec(.3,1,0).multiplyScalar(scale),vec(0,0,s*scale),.098,.048)
     }
   }
@@ -263,7 +294,7 @@ export function frieze(shop,layout,skin,rail){
     shop.note?.('舷窗外的镀金叶饰')
     const {aft,width,deck,raised}=rail
     const quarter=(u,v,off=.107)=>{
-      const t=aft*(.51+.475*u)
+      const t=rail.start==null?aft*(.51+.475*u):rail.start+(aft-rail.start)*(.04+.92*u)
       return vec(32*t-16,deck(t)+raised*v,s*(width(t)+off))
     }
     for(const a of sides)for(let j=0;j<4;j++){

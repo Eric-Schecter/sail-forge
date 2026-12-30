@@ -155,6 +155,9 @@ body.clean #sightNodes,body:not(.sight) #sightNodes{display:none}
 }
 
 /* Keep the normal creation surface independent of the inspection toolbar. */
+html[data-text-only] [data-image-input]{display:none!important}
+html[data-text-only] body.compact #dream{grid-template-columns:minmax(0,1fr) auto;padding-left:18px}
+html[data-text-only] #prompt{min-width:0}
 #briefMore,#briefFinish,.sight #studyPanel #sightPlayer #briefFinish{display:none}
 body.compact #dream{
   /* Only reserve the collapsed row in the grid measured by the 3D camera. */

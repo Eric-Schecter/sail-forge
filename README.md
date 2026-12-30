@@ -1,6 +1,6 @@
 # SailForge
 
-Design a historical sailing ship from a prompt or reference image, refine it in 3D, and export a textured GLB.
+Describe a historical sailing ship in words, refine it in 3D, and export an animated GLB. Ship design runs in your browser.
 
 **[Open SailForge](https://eric-schecter.github.io/sail-forge/)**
 

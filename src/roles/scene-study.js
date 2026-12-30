@@ -525,8 +525,8 @@ export function sceneStudy({nova,view,fail,edit,yardMode}){
     const {d,phase,row,trial:testing,metric:key}=choice
     const value=row?.label||describeValue(event.key,event.value)
     const prob=row&&!d.fixed?' · '+percent(row[key]):''
-    const status=testing?(s.token!=null?'临时试装':terms[phase]+' 首选'):d?.fixed?'约束确定':s.mode==='plan'?'图纸参数':'模型已选'
-    const flag=s.live?'实时':s.mode==='plan'?'手动':'回看'
+    const status=testing?(s.token!=null?'临时试装':terms[phase]+' 首选'):s.mode==='atlas'?'母版参数':d?.fixed?'约束确定':s.mode==='plan'?'图纸参数':'模型已选'
+    const flag=s.live?'实时':s.mode==='plan'&&!s.log?.network?'手动':'回看'
     const subtitle=flag+'草模 · '+describeKey(event.key)+' · '+status
     return {event,choice,status,value,tag:{title:value+prob,subtitle,trial:testing}}
   }
@@ -535,7 +535,7 @@ export function sceneStudy({nova,view,fail,edit,yardMode}){
     if(!state){
       field.textContent=s.cache?'已复用设计':'等待设计参数'
       label(s.report||'读取设计要求')
-      info(s.cache?'本次沿用上次的设计记录，不重复推理':'模型尚未返回可以绘制的尺寸')
+      info(s.mode==='atlas'?'正在读取母版参数':s.cache?'本次沿用上次的设计记录，不重复推理':'模型尚未返回可以绘制的尺寸')
       return
     }
     const {event,choice,status,value}=state
@@ -547,7 +547,7 @@ export function sceneStudy({nova,view,fail,edit,yardMode}){
       const b=button(metrics,p==='base'&&d.rows[0].qwen==null?'温度':terms[p],p===phase,()=>metric(p))
       b.title=hints[p];b.dataset.metric=p
     }
-    const archived=s.mode==='plan'?'图纸':s.mode==='reader'?'识图':s.mode==='light'?'结构模型':s.mode==='glm'?'GLM-4.6V-Flash':'Qwen'
+    const archived=s.mode==='atlas'?'本地船型库':s.mode==='plan'?'图纸':s.mode==='reader'?'识图':s.mode==='light'?'结构模型':s.mode==='glm'?'GLM-4.6V-Flash':'Qwen'
     const more=s.log?.locked?' · 含锁定项':s.log?.reference!=null?' · 含参考图':''
     const draw=d?.draw!=null&&phase==='draw'?'抽样值 '+d.draw.toFixed(4):''
     // A decoder status can refer to a different mast by the time its
@@ -604,7 +604,7 @@ export function sceneStudy({nova,view,fail,edit,yardMode}){
         if(!mayPaint(s,ticket)){model.free?.();return}
         frame=draftFrame(model,input)
         if(s.via)frame.via=s.via
-        if(s.mode==='qwen'||s.mode==='glm'||s.mode==='light')Object.assign(frame,fixedFraming(input.plan.length))
+        if(['qwen','glm','atlas','light'].includes(s.mode))Object.assign(frame,fixedFraming(input.plan.length))
         frame.field=designField(frame,input,events,design,s.log,n,!!s.live,all,s.track)
         if(frame.field){
           frame.evidence=stepEvidence(frame.field,design.choice)
@@ -707,7 +707,7 @@ export function sceneStudy({nova,view,fail,edit,yardMode}){
   }
   function begin({scope,tasks,fresh,seed,hullSeed,stream=false,constructing=false,finishes,loadingModel}){
     close()
-    const mode=scope==='glm'?'glm':scope==='light'?fresh?'light':'plan':fresh?'qwen':'reader'
+    const mode=scope==='mlp'?'plan':scope==='glm'||scope==='atlas'?scope:scope==='light'?fresh?'light':'plan':fresh?'qwen':'reader'
     // Live construction is the requested output, independent of ambient motion.
     const cinematic=constructing&&effect!=='light'&&effect!=='scan'
     liveEvents=liveFrames=0

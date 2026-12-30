@@ -64,9 +64,9 @@ function trim(c,p,primary,accent){
   c.restore()
 }
 
-export function mark(c,p,dark,bright,triangle=false){
+export function mark(c,p,dark,bright,triangle=false,glow=0){
   if(p.emblem===9)return crescent(c,p,true,triangle)
-  if(p.emblem===8)return royalArms(c,p,triangle)
+  if(p.emblem===8)return royalArms(c,p,triangle,glow)
   const {ring,line,polygon}=pen(c)
   const ink=tone(p.sail)>132?dark:bright
   const alt=tone(p.sail)>132?'#be8036':'#ffe5aa'
@@ -199,7 +199,7 @@ export function mark(c,p,dark,bright,triangle=false){
 
 // Bake a single texture per kind of cloth. Triangular sails keep the original
 // plain weave, so a square-sail hem never stretches across a jib.
-export function dress(m,p,mainForm){
+export function dress(m,p,mainForm,glow=0){
   if(!(p.emblem&&mainForm==='lateen')&&p.emblem<=2&&p.border!==3&&(!p.border||!mainForm?.startsWith('square'))){
     dyedCloth(m,p,mainForm==='lateen')
     return
@@ -231,10 +231,13 @@ export function dress(m,p,mainForm){
     else for(const x of [0,128,512,640])base.fillRect(x,0,64,768)
     base.restore()
   }
-  if(p.border&&p.emblem!==9)trim(base,p,edge,p.border===1?bright:p.trim)
+  // A lateen coat already owns a bias-cut hem. Avoid painting a second
+  // horizontal square-sail band across its torn foot.
+  if(p.border&&p.emblem!==9&&!(p.emblem===8&&mainForm==='lateen'&&glow))
+    trim(base,p,edge,p.border===1?bright:p.trim)
   const layer=(c,main)=>{
     c.drawImage(base.canvas,0,0)
-    if(main)mark(c,p,dark,bright,mainForm==='lateen')
+    if(main)mark(c,p,dark,bright,mainForm==='lateen',glow)
     else if(p.emblem===9)crescent(c,p,false)
     c.globalCompositeOperation='multiply';c.drawImage(linen,0,0)
     c.globalCompositeOperation='source-over'

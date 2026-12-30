@@ -116,7 +116,7 @@ function designOf(group,bounds){
   const diagonal=!!(plan?.hullMix&&plan.rig?.sweep)
   const bearing=diagonal?(plan.rig.tack===1?24:156):heavy?(plan.deck.portView?-117:-63):reach?(plan.rig.tack===1?24:156):null
   const pairs=(bankFor(group)?.length||0)/2
-  return {length,beam,trim,skin,reach,bearing,heavy,open:!!plan?.hullMix,rigged,pairs}
+  return {length,beam,trim,skin,reach,bearing,heavy,open:!!plan?.hullMix,rigged,pairs,finish:plan?.finish}
 }
 
 function studio(host,nova,fail,query){
@@ -533,9 +533,9 @@ function studio(host,nova,fail,query){
     return render()
   }
   const ortho=new OrthographicCamera(-1,1,1,-1,.1,900)
-  async function portrait(group){
+  async function portrait(group,{portSide}={}){
     const recipe=group.userData.pelagos
-    const port=!live&&recipe?.deck?.ram&&recipe.rig?.tack!==1
+    const port=portSide??(!live&&recipe?.deck?.ram&&recipe.rig?.tack!==1)
     ortho.position.set(77,41,port?-210:210)
     ortho.lookAt(0,0,0);ortho.updateMatrixWorld(true)
     const box=new Box3()

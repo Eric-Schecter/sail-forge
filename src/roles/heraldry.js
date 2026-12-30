@@ -1,18 +1,23 @@
 // Original embroidered achievement. Every curve lives on the cloth in UV
 // space. No image from a reference, screen overlay or remote texture.
-export function royalArms(c,p,triangle){
+export function royalArms(c,p,triangle,glow=0){
   c.save()
   if(triangle){c.translate(539,514);c.scale(.761,.806)}
   else{c.translate(384,363);c.scale(1.21,1.25)}
   c.lineJoin='round';c.lineCap='round'
-  const outline='#351e23',wine='#741727',scarlet='#bf2732',shadow='#844323'
-  const light='#fff1aa',gold=p.gilt,navy='#17243d'
+  // Retain the armorial drawing on a weathered sail, with a verdigris
+  // thread palette matching the light beneath the deck.
+  const cold=glow>=40
+  const outline=cold?'#071b21':'#351e23',wine=cold?'#08453f':'#741727'
+  const scarlet=cold?'#20aa80':'#bf2732',shadow=cold?'#66461c':'#844323'
+  const light=cold?'#e5ffd6':'#fff1aa',gold=p.gilt,navy='#17243d'
   const ramp=(...colors)=>{
     const g=c.createLinearGradient(-82,-100,84,108)
     colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v))
     return g
   }
-  const leaf=ramp('#bd7125',light,'#d38a26',gold,'#b4561c')
+  const leaf=cold?ramp('#a58240',light,'#ac9560',gold,'#947033'):
+    ramp('#bd7125',light,'#d38a26',gold,'#b4561c')
   function path(d,fill,stroke=outline,width=4){
     const curve=new Path2D(d)
     if(fill){c.fillStyle=fill;c.fill(curve)}
@@ -53,7 +58,7 @@ export function royalArms(c,p,triangle){
   const escutcheon='M-83 -61 Q-32 -60 0 -77 Q32 -60 83 -61 L79 18 Q78 77 0 125 Q-78 77 -79 18Z'
   path(escutcheon,leaf,outline,8)
   c.save();c.scale(.901,.914)
-  path(escutcheon,ramp('#ed3e3e',scarlet,'#a21c25',wine),outline,3.5)
+  path(escutcheon,ramp(cold?'#79efbd':'#ed3e3e',scarlet,cold?'#147465':'#a21c25',wine),outline,3.5)
   path('M0 -68 L0 115 Q74 70 75 17 L77 -52 Q21 -56 0 -68Z','#560c1d45',null)
   path('M0 -53 L58 14 L0 98 L-58 14Z',leaf,outline,4)
   path('M0 -43 L50 14 L0 87 L-50 14Z',null,light,3)

@@ -1,4 +1,5 @@
-import {readFileSync,writeFileSync,mkdirSync,readdirSync} from 'node:fs'
+import {existsSync,readFileSync,writeFileSync,mkdirSync,readdirSync,realpathSync} from 'node:fs'
+import {dirname,join,relative} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {zipSync,unzipSync} from 'three/addons/libs/fflate.module.js'
@@ -6,7 +7,7 @@ import {zipSync,unzipSync} from 'three/addons/libs/fflate.module.js'
 const pages=process.argv.includes('--pages')
 const cloud=pages||process.argv.includes('--cloudflare')
 const glm=cloud||process.argv.includes('--glm')
-process.env.PELAGOS_STAGE=glm?'glm':'nova'
+process.env.PELAGOS_STAGE=pages?'pages':glm?'glm':'nova'
 process.env.PELAGOS_FORM='1'
 process.env.PELAGOS_READING='0'
 const {html:basePage,notices}=await import('./build.mjs')
@@ -22,8 +23,31 @@ function page(text){
   assert(!text.includes('id="pelagos-review"'))
   return Buffer.from(clean.replace(' data-sight data-form>',' data-sight data-form data-live>').replace('<body>','<body data-insitu data-opening>'))
 }
-// The private preview uses a loopback service. The public site embeds only
-// an HTTPS address. Never put credentials or model weights in either build.
+// Check every existing path against the same manifest used for writing.
+// Reject stale files and links before overwriting any part of a previous build.
+function writePages(entries){
+  const output='dist/pages'
+  function inspect(prefix){
+    for(const item of readdirSync(output+'/'+prefix,{withFileTypes:true})){
+      const path=prefix+item.name
+      if(item.isDirectory()&&[...entries.keys()].some(file=>file.startsWith(path+'/'))){
+        inspect(path+'/')
+      }else{
+        assert(item.isFile()&&entries.has(path),'Unexpected entry in Pages output: '+path)
+      }
+    }
+  }
+  mkdirSync(output,{recursive:true})
+  assert.equal(relative(output,realpathSync(output)),'','Pages output must not be a link')
+  inspect('')
+  for(const [file,data] of entries){
+    const path=join(output,file)
+    mkdirSync(dirname(path),{recursive:true})
+    writeFileSync(path,data)
+  }
+}
+// Reuse the lightweight UI shell for Pages. Its text-only mode has no
+// design endpoint and loads only static assets from the deployment path.
 if(glm){
   const html=page(basePage).toString()
     .replace(' data-live>',' data-live data-glm>')
@@ -34,17 +58,32 @@ if(glm){
   assert(!/ZHIPU_API_KEY|PREVIEW_TOKEN|id="pelagos-runtime"/.test(html))
   const name=cloud?'Cloudflare':'GLM'
   if(pages){
-    const origin=process.env.SAILFORGE_WORKER_ORIGIN||'https://sailforge-design.hhh147464939.workers.dev'
-    assert(/^https:\/\/[a-z0-9.-]+$/i.test(origin),'Expected an HTTPS origin without a path')
-    const output='dist/pages'
-    mkdirSync(output,{recursive:true})
-    assert(readdirSync(output).every(file=>['.nojekyll','index.html'].includes(file)),'Use an empty Pages directory')
-    const site=html.replace(' data-glm>',` data-glm data-design-api="${origin}/api/glm">`)
-      .replace('<head>',`<head><link rel="preconnect" href="${origin}" crossorigin>`)
-    assert(site.includes('data-design-api="')&&!site.includes('id="legacyInference"'))
-    writeFileSync(output+'/index.html',site)
-    writeFileSync(output+'/.nojekyll','')
-    console.log('SailForge Pages',Buffer.byteLength(site),'bytes')
+    const site=html.replace(' data-glm>',' data-glm data-retrieval data-text-only>')
+    assert(site.includes('data-glm data-retrieval data-text-only>')&&!site.includes('id="legacyInference"'))
+    assert(!site.includes('data-design-api='))
+    const {shipModels}=await import('../atlas/models.mjs')
+    const entries=shipModels({pages:true})
+    const {entries:assets}=await import('../atlas/assets.mjs')
+    for(const [file,data] of assets)entries.set(file,data)
+    const localIndex='dist/atlas/index-vectors.json'
+    const vectors=existsSync(localIndex)?localIndex:'models/index-vectors.json'
+    // An absent or stale vector cache can be rebuilt by the local encoder.
+    // Never publish stale card descriptions or out-of-order rows.
+    let index='null'
+    if(existsSync(vectors)){
+      const {cards}=await import('../../src/roles/archetypes/catalog.js')
+      const {retriever}=await import('../../src/roles/archetypes/search.js')
+      const data=readFileSync(vectors)
+      try{
+        retriever(cards).useIndex(JSON.parse(data))
+        index=data
+      }catch{console.warn('Stale ship index. The browser will regenerate it locally.')}
+    }
+    entries.set('index-vectors.json',index)
+    entries.set('index.html',site)
+    entries.set('.nojekyll','')
+    writePages(entries)
+    console.log('SailForge Pages',entries.size,'files,',Buffer.byteLength(site),'HTML bytes')
     process.exit(0)
   }
   writeFileSync('release/SailForge-'+name+'.html',html)

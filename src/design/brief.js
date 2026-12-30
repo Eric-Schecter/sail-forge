@@ -81,7 +81,7 @@ export function parse(s='',options={}){
   const guns=first([/([一双单两二三1-3])(?:层|排|列)(?:重|大|火|船|侧舷|甲板|舷)?炮/])
   if(/(无|非|免|没|不|别|去掉|移除|取消|禁止|撤掉|拆掉|卸下|零|0)[^。，,；;]{0,5}(炮|武装|武器|火力)|民用|和平|\bunarmed\b|without (?:guns|cannon)|no (?:gun|cannon)/.test(s))out.guns=0
   else if(guns)out.guns=number(guns)
-  else if(/满炮|重火力|重炮|重装|重武装/.test(s))out.guns=2
+  else if(/满炮|重火力|重炮|重装(?!甲)|重武装/.test(s))out.guns=2
   else if(/装炮|带炮|大炮|火炮|配炮|炮列|炮舰|武装商船|\b(?:cannons?|armed)\b/.test(s))out.guns=1
   const ports=first([/(?:每舷|每侧|每排|每边|一侧)\s*(\d+)\s*(?:门|座|个)?炮/])
   if(ports){out.ports=+ports;out.guns??=1}
@@ -108,7 +108,7 @@ export function parse(s='',options={}){
   if(/无头帆|无艏帆|无前帆|不要头帆|去掉头帆/.test(s))out.jib=0
   else if(/双头帆|双艏帆|两面头帆/.test(s))out.jib=2
   else if(/头帆|艏帆|jib/.test(s))out.jib=1
-  if(/纯色|素帆|无图案|白帆|黑帆|空白|无徽|不.*徽/.test(s))out.emblem=0
+  if(/纯色|素帆|无图案|空白|无徽|不.*徽/.test(s)||!options.inheritPaint&&/白帆|黑帆/.test(s))out.emblem=0
   if(/罗盘|星徽|指南针|十字|徽章|徽记/.test(s))out.emblem=1
   if(/太阳|日轮|日辉|旭日/.test(s))out.emblem=2
   if(/(?:无|没有|不[要带挂加]?|去掉|清除|取消|移除).{0,3}(?:徽记|徽章|纹章|罗盘|图案|日轮|太阳)/.test(s))out.emblem=0

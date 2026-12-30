@@ -6,8 +6,8 @@ const T=x=>x/32+.5
 // Locate the working stretch of rail between actual shrouds. A hand-edited
 // 5-mast ship may need a different bay from a sail plan with two masts.
 function openBay(ship,plan){
-  const a=max(ship.aft+.036,plan.deck.cargo?max(.29,ship.aft+.03)+(plan.deck.cargo-1)*.042+.023:0)
-  const b=ship.forecastle-.026
+  const a=max(ship.aft+.036,(ship.workAft??0)+.012,plan.deck.cargo?max(.29,ship.aft+.03)+(plan.deck.cargo-1)*.042+.023:0)
+  const b=min(ship.forecastle-.026,(ship.workFore??1)-.012)
   const reserved=plan.rig.masts.map(m=>[m.x/100-.111,m.x/100+.025])
   let start=a,best=null
   for(const [l,r] of [...reserved,[b,1]]){
@@ -223,7 +223,7 @@ function survey(shop,ship,p,bay,count){
 function instrument({part,rod,bead},ship,p,lines){
   part('Survey telescope')
   const {aft,width,floor}=ship
-  const rear=p.deck.cabin?max(.047,min(.216,aft-.043,(p.rig.masts[0]?.x??99)*.01-.027)):0
+  const rear=ship.houseEnd??(p.deck.cabin?max(.047,min(.216,aft-.043,(p.rig.masts[0]?.x??99)*.01-.027)):0)
   const work=vec()
   const clear=(a,b,radius)=>{
     for(const line of lines){

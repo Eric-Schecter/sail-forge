@@ -170,7 +170,7 @@ export function liveGPU(nova,mode){
 // Use flat material records so this short-lived dock needs no texture atlas.
 export function prepareSlip(nova,seed,existing){
   const finishes=existing??palette(0)
-  const materials=Object.values(finishes).map(m=>({...m,map:null}))
+  const materials=Object.values(finishes).map(m=>({...m,map:null,normalMap:null,roughnessMap:null,metalnessMap:null}))
   const data=novaMaterials(materials)
   const water={length:32,beam:9,trim:0,seed}
   const {vertices,floor,bays}=buildingBerth(water,null,finishes)

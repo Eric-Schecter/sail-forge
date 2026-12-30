@@ -134,23 +134,23 @@
  </section>
  <section id="dream" aria-label="生成帆船">
     <div id="message" role="alert"></div>
-    <div id="ref" hidden>
+    <div id="ref" data-image-input hidden>
       <button id="enlarge" title="查看识别标注"><img id="overlay" alt="参考图与识别出的桅杆"></button>
       <p id="recognition"></p><button id="noteButton" type="button" class="text" aria-pressed="false" hidden>记住此型</button><button id="flip" class="text" title="水平翻转">翻转</button><button id="remove" class="text" aria-label="移除参考图" title="移除参考图"><i data-i="x"></i></button>
     </div>
-    <div id="refNote" hidden>
+    <div id="refNote" data-image-input hidden>
       <i data-i="image"></i><span id="noteName"></span>
       <button id="forgetNote" class="text" type="button" aria-label="删除本机参考" title="删除这份本机参考"><i data-i="x"></i></button>
     </div>
-    <button type="button" id="briefMore" aria-label="添加参考图" title="添加参考图" aria-controls="photo">
+    <button type="button" id="briefMore" data-image-input aria-label="添加参考图" title="添加参考图" aria-controls="photo">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
     </button>
     <div class="entry">
-      <textarea id="prompt" rows="1" maxlength="560" aria-label="船只描述" placeholder="描述你想要的船，或添加参考图…"></textarea>
+      <textarea id="prompt" rows="1" maxlength="560" aria-label="船只描述" placeholder="描述你想要的船…"></textarea>
       <button id="clear" aria-label="清空描述" title="清空描述"><i data-i="x"></i></button>
     </div>
     <div class="row actions">
-      <label id="drop" tabindex="0" role="button" class="quiet" title="上传、拖入或粘贴船只侧视图">
+      <label id="drop" data-image-input tabindex="0" role="button" class="quiet" title="上传、拖入或粘贴船只侧视图">
         <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
         <i data-i="image"></i><span>参考图</span>
       </label>
@@ -158,7 +158,7 @@
         <button id="showExamples" class="quiet" data-pop="samples" aria-expanded="false" aria-controls="samples"><i data-i="book"></i>示例</button>
         <div id="samples" class="popup" hidden>
           <div class="chips" id="examples"></div>
-          <button id="sample" class="text"><i data-i="image"></i>试用侧视图</button>
+          <button id="sample" data-image-input class="text"><i data-i="image"></i>试用侧视图</button>
         </div>
       </div>
       <button id="options" class="quiet" data-tab="settings" aria-controls="settings" aria-expanded="false"><i data-i="gear"></i>设置</button>
@@ -219,7 +219,7 @@
   <div id="fleetArea"></div>
   <p id="fleetStatus" role="status"></p>
 </dialog>
-<dialog id="dialog"><button id="close" aria-label="关闭"><i data-i="x"></i></button><h3>图像测量</h3>
+<dialog id="dialog" data-image-input><button id="close" aria-label="关闭"><i data-i="x"></i></button><h3>图像测量</h3>
   <img id="refbig" alt="桅位、甲板和船底的测量线"><p>青线为测得的桅杆，金线为甲板和船底轮廓。船宽和看不见的结构由模型推断，点击船体可修改尺寸。</p>
 </dialog>
 <div id="toast" role="status"></div>

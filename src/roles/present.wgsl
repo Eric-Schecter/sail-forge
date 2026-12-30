@@ -14,6 +14,7 @@ struct Presentation {
   strokes: array<vec4f,56>,
   night: vec4f, // enabled, direction towards the moon
   lamps: array<vec4f,9>,
+  ghostTint: f32,
 }
 @group(0) @binding(0) var hdr: texture_2d<f32>;
 @group(0) @binding(1) var<uniform> scene: Presentation;

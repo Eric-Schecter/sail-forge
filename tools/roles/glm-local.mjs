@@ -23,9 +23,26 @@ export function overloadDelay(attempt,retryAfter,now=Date.now()){
 const review=/^\/compare\/((?:first\/)?(?:index\.html|compare\.png|(?:qwen|glm)\/(?:royal|ottoman)(?:\.glb|-(?:front|side|back|quarter|sea)\.png)))$/
 const media={html:'text/html; charset=utf-8',png:'image/png',glb:'model/gltf-binary'}
 const fail=(res,status,error)=>res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify({error}))
-export async function serveGLM({port=0,transport=fetch,readKey=localZhipuKey,onProposal}={}){
+// The text-only preview is static. Do not expose the workspace, model
+// training data or the local API bridge on this origin.
+const retrievalAssets=new Map([
+  ['/index-vectors.json','application/json'],
+  ['/ship-mlp-v2.json','application/json'],
+  ['/ship-mlp-v3.json','application/json'],
+  ['/ship-mlp-v4.json','application/json'],
+  ['/runtime/transformers.min.js','text/javascript'],
+  ['/runtime/ort-wasm-simd-threaded.asyncify.mjs','text/javascript'],
+  ['/runtime/ort-wasm-simd-threaded.asyncify.wasm','application/wasm'],
+  ...['config.json','tokenizer.json','tokenizer_config.json'].map(f=>['/models/Xenova/bge-small-zh-v1.5/'+f,'application/json']),
+  ['/models/Xenova/bge-small-zh-v1.5/onnx/model_quantized.onnx','application/octet-stream'],
+  ['/MODEL-NOTICES.txt','text/plain; charset=utf-8']
+])
+export async function serveGLM({port=0,transport=fetch,readKey=localZhipuKey,onProposal,retrieval=false}={}){
   let origin,active=false
-  const page=readFileSync(new URL('../../release/SailForge-GLM.html',import.meta.url))
+  const site=new URL('../../dist/pages/',import.meta.url)
+  const page=retrieval?readFileSync(new URL('index.html',site),'utf8'):
+    readFileSync(new URL('../../release/SailForge-GLM.html',import.meta.url))
+  if(retrieval&&!page.includes('data-retrieval data-text-only>'))throw Error('Run npm run build:pages before starting the text-only preview.')
   const server=createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store')
     res.setHeader('Cross-Origin-Resource-Policy','same-origin')
@@ -33,9 +50,20 @@ export async function serveGLM({port=0,transport=fetch,readKey=localZhipuKey,onP
     res.setHeader('X-Content-Type-Options','nosniff')
     const path=req.url.split('?')[0]
     if('http://'+req.headers.host!==origin)return res.writeHead(403).end()
-    if(req.method==='GET'&&(path==='/'||path==='/live.html')){
+    if(req.method==='GET'&&(path==='/'||path==='/live.html'||retrieval&&path==='/index.html')){
       return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(page)
     }
+    if(retrieval&&retrievalAssets.has(path)&&['GET','HEAD'].includes(req.method)){
+      const asset=new URL(path.slice(1),site)
+      if(!existsSync(asset))return res.writeHead(404).end()
+      res.writeHead(200,{'Content-Type':retrievalAssets.get(path),'Cache-Control':'private, no-cache'})
+      if(req.method==='HEAD')return res.end()
+      const stream=createReadStream(asset)
+      stream.once('error',()=>res.destroy())
+      res.once('close',()=>stream.destroy())
+      return stream.pipe(res)
+    }
+    if(retrieval)return res.writeHead(404).end()
     // Only the verified captures and GLBs. Never serve logs, original inputs,
     // general workspace paths, or a directory listing.
     const file=review.exec(path)?.[1]
@@ -106,11 +134,12 @@ export async function serveGLM({port=0,transport=fetch,readKey=localZhipuKey,onP
   return {origin,close(){server.close();server.closeAllConnections()}}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  const {origin,close}=await serveGLM({port:54946}).catch(e=>{
-    if(e.code==='EADDRINUSE')return serveGLM()
+  const retrieval=process.argv.includes('--retrieval')
+  const {origin,close}=await serveGLM({port:retrieval?Number(process.env.PORT||5199):54946,retrieval}).catch(e=>{
+    if(!retrieval&&e.code==='EADDRINUSE')return serveGLM()
     throw e
   })
-  const url=origin+'/live.html?local&glm&scene=calm&motion=full'
+  const url=retrieval?origin+'/':origin+'/live.html?local&glm&scene=calm&motion=full'
   console.log(url)
   if(process.argv.includes('--open')&&process.platform==='win32')spawn('explorer.exe',[url],{windowsHide:true})
   if(process.argv.includes('--preview'))setTimeout(close,2*3600000).unref()

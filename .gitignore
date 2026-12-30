@@ -2,6 +2,12 @@ node_modules/
 .lab/
 dist/
 release/
+/worktrees/
+/.worktrees/
+.vite/
+coverage/
+test-results/
+playwright-report/
 # Captures, experiment inputs, test exports and machine-specific reports.
 research/
 .cache/
@@ -9,6 +15,13 @@ research/
 .env*
 .dev.vars*
 .wrangler/
+.aws/
+.secrets/
+.codex/
+*.local.json
+*.secrets.json
+*.credentials.json
+codex-clipboard-*
 *.dpapi
 *.pem
 *.key
@@ -35,3 +48,14 @@ __pycache__/
 *.zip
 *.dpapi.*
 *.onnx.*
+
+# Keep standalone local references and generated experiments private.
+/references/caravel.png
+/references/fluyt.png
+/references/prompts.json
+/docs/how-it-works.zh-CN.html
+/src/roles/scenes/dock.webp
+/tools/roles/architect-audit.mjs
+/tools/roles/architect-delivery.mjs
+/tools/roles/glm-compare.mjs
+/tools/roles/optics-delivery.mjs

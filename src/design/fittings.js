@@ -5,12 +5,12 @@ const signs=[-1,1]
 
 // Fit the after house between the stern rail and the first mast. The lower
 // edge follows the sheer. The eaves and door lintel stay horizontal.
-export function afterhouse(shop,layout,rig,{width,floor,aft}){
+export function afterhouse(shop,layout,rig,{width,floor,aft,pointed}){
   if(!layout.cabin)return {end:0,top:0,half:0}
   const {part,box,tube,rod,bead,grid}=shop
-  const start=.009
   const mast=(rig.masts[0]?.x??99)*.01
   const end=max(.047,min(.216,aft-.043,mast-.027))
+  const start=pointed?min(.08,end*.54):.009
   const x0=X(start),x1=X(end),xm=(x0+x1)*.5
   const oriental=layout.cabin===2,awning=layout.cabin===3
   const depth=x1-x0
@@ -86,7 +86,7 @@ export function afterhouse(shop,layout,rig,{width,floor,aft}){
   return {end,top:eave+ridge+(oriental?.39:.11),half:halfRoof}
 }
 const ceilPositive=n=>max(2,Math.ceil(n))
-export function rowing(shop,layout,{width,deck,aft,forecastle,section,skin}){
+export function rowing(shop,layout,{width,deck,aft,forecastle,section,skin,seated=false}){
   const {part,rod,grid,bead,tube,box}=shop
   const pins=[]
   const a=max(.146,aft+.018),b=min(.845,forecastle-.015)
@@ -130,7 +130,7 @@ export function rowing(shop,layout,{width,deck,aft,forecastle,section,skin}){
       // workshop batches shafts, bindings and blades into separate meshes.
       pins.push({pin,shaft})
       part('Oarlocks')
-      if(layout.ram&&!layout.cargo){
+      if(layout.ram&&!layout.cargo&&!seated){
         // One bench per working port. Leave the central passage open at
         // the grating and the quarterdeck steps, including narrow sections.
         const outer=w-.14,inner=max(1.084,w-1.39)

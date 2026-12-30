@@ -9,7 +9,8 @@ import {sailKinds} from './sail-workshop.js'
 import {breadthChart} from './contact.js'
 
 const sailParts=new Set(['Square sails','Lateen','Gaff sails','Battened sails','Headsails','Spritsail'])
-const hullParts=new Set(['Hull','Broadside','Beakhead','Figurehead','Carved serpent','Sterncastle','Sun canopy','Stern gallery','Stern rail'])
+const hullParts=new Set(['Hull','Hull relief','Broadside','Beakhead','Figurehead','Carved serpent','Sterncastle','Sun canopy','Stern gallery','Stern rail',
+  'Quarterdeck','Forecastle','Deck stairs','Working deck','Thwarts'])
 const goldTrim=new Set(['gold','brass','hemp','oak','red'])
 const rear=new Set(['lights','walk','crest','wings'])
 const point=a=>Array.isArray(a)?a[0]:a
@@ -41,6 +42,7 @@ export function makeDraft(draft){
   function inspected(name){
     const k=draft.via.key
     if(part==='Masts')return k==='count'||k==='height'
+    if(part==='Hull relief')return k==='detail'
     if(part==='Broadside')return k==='guns'&&name!=='black'||k==='detail'&&name==='brass'
     if(part==='Hull'){
       if(k==='stern'||k==='aft')return note.includes('艉楼')
@@ -88,7 +90,7 @@ export function makeDraft(draft){
       mesh.part(value==='Stern gallery'?value:'Draft')
     },
     note(text){note=text},
-    grid(name,nx,ny,fn,flip){
+    grid(name,nx,ny,fn,flip,cut){
       if(!accepts())return
       const panel=sailParts.has(part)
       if(panel){
@@ -112,15 +114,21 @@ export function makeDraft(draft){
       const skin=name==='hull'&&part==='Hull'
       // Match the skin and paint patches at the bow. Coarser, unmatched
       // grids intersect where the curved stem meets the painted strake.
-      const full=draft.scene&&part==='Hull'
+      // Keep the plate returns and ribs on the same stations as the
+      // plating, even when the rest of the orthographic draft is coarse.
+      const full=!!cut||draft.scene&&part==='Hull'||name==='armor'||name==='steel'||
+        skin&&plan.armor==='copper'&&plan.finish?.coverage!==0
       const width=full?nx:skin?40:panel?16:Math.min(nx,20)
       const height=full?ny:skin?12:panel?part==='Battened sails'?21:10:Math.min(ny,4)
       const target=part==='Headsails'||part==='Spritsail'?'jib':'s'+mast
       const focus=draft.scene&&panel&&!draft.colors.sail&&(key===target||key==='sails')
-      const range=mesh.grid(focus?material('focused'):slot(name),width,height,skin?(u,v)=>[point(fn(u,v)),u,v]:fn,flip)
+      const range=mesh.grid(focus?material('focused'):slot(name),width,height,skin?(u,v)=>[point(fn(u,v)),u,v]:fn,flip,cut)
       if(draft.scene&&panel)ranges.push({...range,id:panelId++,kind:sailKinds[part]})
     },
-    endCap(name,rows,flip){mesh.endCap(slot('paint'),sample(rows,15),flip)},
+    endCap(name,rows,flip,spans,camber){
+      if(spans)return mesh.endCap(slot('paint'),rows,flip,spans,camber)
+      mesh.endCap(slot('paint'),sample(rows,15),flip)
+    },
     box(name,p,w,h,d,ry,rz){
       if(!accepts()||!draft.scene&&part==='Broadside'&&name==='walnut')return
       if(part==='Broadside'&&p.z>0&&Math.abs(p.x)<2)mark('guns',p)

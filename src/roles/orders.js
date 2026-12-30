@@ -49,11 +49,11 @@ function directives(prompt){
   }
   return s
 }
-export function orders(prompt=''){
+export function orders(prompt='',{inheritPaint=false}={}){
   const s=oarSpelling(directives(prompt)).toLowerCase()
     .replace(/(不要|没有|无|不带|不装|移除|去掉|取消|去除)(火炮|大炮|炮|划桨|船桨|桨)(?:和|与|及|、)(?=火炮|大炮|炮|划桨|船桨|桨)/g,'$1$2,$1')
     .replace(/(炮|桨)(?=但|有|保留|装|配|带|加|设)/g,'$1,')
-  const e=parse(s,{literal:true})
+  const e=parse(s,{literal:true,inheritPaint})
   const o=oarRequest(s,{literal:true})
   const fixed={}
   const cloth=colourFamily(e.clothName),paint=colourFamily(e.woodName)

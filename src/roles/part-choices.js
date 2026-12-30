@@ -18,6 +18,7 @@ const sets={
   'deck.beak':['船首',beaks.slice(0,4),i=>tile(12+i),'figurePieces'],
   'deck.cabin':['舱楼',['露天甲板','拱顶舱','飞檐舱','遮阳篷'],i=>i?tile(5+i):sign('off')],
   'deck.guns':icons('guns','炮列',['无炮','单层炮','双层炮']),
+  'deck.decor':icons('decor','舷饰',['朴素','卷草','繁饰']),
   'deck.gallery':['尾廊',['无尾廊','单层','双层'],i=>i?tile(8+i):sign('off'),'galleryPieces'],
   'deck.shields':['舷侧盾牌',['无','圆盾'],i=>i?tile(11):sign('off'),'shieldPieces']
 }

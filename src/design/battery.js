@@ -1,4 +1,5 @@
 import {vec,mix,sample,PI,sin,cos,min,max} from '../mesh.js'
+import {batterySeal} from './stern-carving.js'
 
 const X=t=>t*32-16
 const signs=[-1,1]
@@ -101,7 +102,7 @@ export function gunDeck(shop,d,{width,deck,aft,forecastle,bowRise,raised}){
 // Tiered stern with a low chevron belt, an open balcony and a tapered
 // upper screen. Width, overhang, step height and lamp sockets belong to
 // the current transom. Nothing is fitted to a particular seed.
-export function redoubt(shop,d,{width,deck,raised,aft,stern:w,transom:y,levels}){
+export function redoubt(shop,d,{width,deck,raised,aft,stern:w,transom:y,levels,ornate,emblem}){
   const {part,grid,box,rod,bead,tube}=shop
   part('Stern gallery')
   shop.note?.('阶梯艉楼与双层挑台')
@@ -188,6 +189,10 @@ export function redoubt(shop,d,{width,deck,raised,aft,stern:w,transom:y,levels})
     rod(m,rear(-w-.126,h,.214),rear(w+.126,h,.214),r,8)
   }
   const r=min(.89,w*.74,top*.533)
+  if(ornate){
+    batterySeal(shop,rear,w,top,r,emblem)
+    shop.note?.('艉楼炮窗')
+  }
   for(const s of signs){
     embrasure(shop,(x,h,z)=>rear(s*w*.468+x,top*.419+h,.211+z),r,false,!!d.guns)
     rod('brass',rear(s*w,base,.235),rear(s*w,top,.235),.051)

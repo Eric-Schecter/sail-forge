@@ -44,7 +44,7 @@ fn moonSea(sea:vec3f,p:vec3f,ray:vec3f)->vec3f{
   return mix(mist,surface,.2+.8*smoothstep(.0,.063,-ray.y));
 }
 
-// Split the warm light into a small depth-tested glow and narrow broken
+// Split the lantern light into a small depth-tested glow and narrow broken
 // reflections. Test the emitter itself so sails can occlude the halo.
 fn lanternLight(world:vec3f,ray:vec3f,water:bool)->vec3f{
   var energy=0.;
@@ -84,7 +84,7 @@ fn lanternLight(world:vec3f,ray:vec3f,water:bool)->vec3f{
       energy+=strand*smoothstep(.4,.78,scatter)*.57;
     }
   }
-  return vec3f(1.,.33,.052)*energy;
+  return mix(vec3f(1.,.33,.052),vec3f(.035,.79,.33),scene.ghostTint)*energy;
 }
 
 // Preview-only brass lanterns. Eight facets connect the foot, post,
@@ -121,5 +121,6 @@ struct PostVertex {
 @fragment fn lanternGlass(p:PostVertex)->@location(0) vec4f{
   let brass=vec3f(.28,.091,.014)*(.56+.39*p.profile.z);
   let pane=abs(p.profile.x)<.159 && abs(p.profile.y-.5)<.447;
-  return vec4f(mix(brass,select(brass,vec3f(10.,4.3,.73),pane),1.-scene.forward.w),1.);
+  let glass=mix(vec3f(10.,4.3,.73),vec3f(.168,7.3,2.08),scene.ghostTint);
+  return vec4f(mix(brass,select(brass,glass,pane),1.-scene.forward.w),1.);
 }

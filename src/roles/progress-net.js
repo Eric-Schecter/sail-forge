@@ -24,10 +24,10 @@ export function designWatch(root){
       return
     }
     root.dataset.phase=phase
-    if(phase==='request'){
+    if(phase==='request'||phase==='atlas'){
       clearInterval(timer)
       start=performance.now()
-      label.textContent='设计中'
+      label.textContent=phase==='atlas'?'检索船型':'设计中'
       root.hidden=false
       tick()
       timer=setInterval(tick,100)

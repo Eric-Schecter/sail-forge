@@ -36,9 +36,9 @@ const scores=event=>{
   if(options.length>4)nodes[0].textContent+='，列出 4 项'
   return nodes
 }
-const modelName=mode=>({glm:'GLM-4.6V-Flash',qwen:'Qwen 3.5 + 结构模型',reader:'Qwen 3.5 图文模型',light:'轻量结构模型',plan:'设计参数'})[mode]
+const modelName=mode=>({atlas:'本地船型库',glm:'GLM-4.6V-Flash',qwen:'Qwen 3.5 + 结构模型',reader:'Qwen 3.5 图文模型',light:'轻量结构模型',plan:'设计参数'})[mode]
 const overview=({p,mode,seed,log,reference})=>{
-  const rows=[row('设计来源',modelName(mode)),row('随机种子',String(seed??p.seed))]
+  const rows=[row('设计来源',log?.network||modelName(mode)),row('随机种子',String(seed??p.seed))]
   if(p)rows.unshift(row('船型',namesByRole[p.role]||names[p.type]))
   if(log?.reference!=null||reference?.valid)rows.push(row('图像测量',(log?.reference??reference.masts.length)+' 根桅杆'))
   if(log?.locked)rows.push(row('局部约束','已保留部件'))
@@ -145,7 +145,7 @@ export function processInfo(){
     }
     put('flowSceneTitle',resolved?'图纸定稿':stage===1&&mode==='plan'?'图纸参数':stage===1&&mode==='reader'?'模型解读':layer!=null?'型线模型解码':chapterTitle[stage])
     $('flowLoft').hidden=active||!(stage===2||stage===1&&log?.steps?.length)
-    if(!active&&stage===1)put('flowLoft',resolved?'← 回看模型输出':'查看定稿 →')
+    if(!active&&stage===1)put('flowLoft',resolved?mode==='atlas'?'← 回看母版参数':'← 回看模型输出':'查看定稿 →')
     if(!active&&stage===2)put('flowLoft',layer!=null?'查看剖面 →':'← 查看解码')
     const badge=active?(buildStage?'实时建造':cache?'使用缓存':event?'实时设计':'读取中'):log?.cached?'缓存回放':mode==='plan'?'图纸重建':'记录回放'
     put('flowBadge',badge)
@@ -155,18 +155,19 @@ export function processInfo(){
     if(stage===0){
       label=active?'生成任务':'设计来源';value=active?(failed?'已切换轻量模型':cache?'复用上次设计':name):name
       amount=bytes?Math.round(bytes[0]/bytes[1]*100)+'%':''
-      source=modelName(mode)
+      source=log?.network||modelName(mode)
       caption=loading||'正在读取设计记录';hint='随机种子  '+(seed??p?.seed)
       key+=name+(prompt||'')+(reference?.valid??'')
       ratio=bytes?bytes[0]/bytes[1]:active?0:1
       note=active?'模型返回已选字段后，草图会同步更新。':log?.cached?'该次生成复用了设计缓存。':prompt?'按已记录的设计选择和网格写入顺序回放。':'回放采用已保存的设计。原始描述与参考图不写入历史。'
-      if(mode==='plan')note='从已有图纸重建。未记录的模型选择和权重不会补造。'
+      if(mode==='plan')note=log?.network?'本地模型一次输出设计参数，建造过程按实际网格装配顺序展示。':'从已有图纸重建。未记录的模型选择和权重不会补造。'
+      if(mode==='atlas')note='用描述检索船型，在本机按选中母版的参数建造。'
       panels=()=>{
         info.replaceChildren(...overview(data))
         text.replaceChildren()
         if(prompt)text.append(title('本次描述'),element('p','flowBrief',prompt))
         else if(p)text.append(title('图纸摘要'),...stats(p))
-        if(reference?.valid&&$('overlay').getAttribute('src')){
+        if(reference?.valid&&$('overlay')?.getAttribute('src')){
           const img=element('img','flowRef');img.src=$('overlay').src;img.alt='侧视图轮廓测量';text.append(img)
         }
       }
@@ -175,6 +176,7 @@ export function processInfo(){
       source='参数转换与约束';caption='定稿示意  ·  '+p.length+' × '+p.beam+' m';hint='下一步 · 解码船体型线'
       if(data.volume){caption='定稿尺寸  ·  '+p.length+' × '+p.beam+' m';hint='拖动旋转 · 双击复位'}
       note=log?.reference!=null?'结合图像测量、文字要求与模型建议确定图纸。图像测得的帆装、炮列和颜色可以覆盖模型建议。':'把模型选项换算为尺寸、桅位和帆层，校正间距与连接。文字要求和已锁定的部件优先。'
+      if(mode==='atlas')note='将母版参数换算为船体尺寸、桅位和帆层，校正间距与连接。'
       key+='-finalized'
       panels=()=>{info.replaceChildren(...stats(p));text.replaceChildren(...finalized(p,mode,events))}
     }else if(stage===1&&event){
@@ -235,28 +237,30 @@ export function processInfo(){
       panels=()=>{info.replaceChildren(...stats(p));text.replaceChildren(...overview(data))}
     }else if(layer!=null){
       const {vectors}=ship.construction
-      const values=[vectors.input,...vectors.hidden,vectors.output][layer]
+      const layers=[vectors.input,...vectors.hidden,vectors.output]
+      const values=layers[layer]
       label='解码器 · '+(layer===0?'输入':layer===3?'输出':'激活值')
       value=layerNames[layer];amount=step+' / 4';ratio=step/4
       source='AI · CVAE · '+ship.stats.backend
       caption='金色为正值，青色为负值'
-      hint='11  →  40  →  40  →  55'
+      hint=layers.map(values=>values.length).join('  →  ')
       note='指向节点可读数值。每个节点只画出绝对值最大的两项输入贡献，不含偏置。四层按计算顺序分步回放。'
       key+='-layer-'+layer
       panels=()=>{
         info.replaceChildren(title('当前层'),row('维度',values.length,true),
           row('最小值',Math.min(...values).toFixed(3)),row('最大值',Math.max(...values).toFixed(3)),
           row('平均值',(values.reduce((a,b)=>a+b,0)/values.length).toFixed(3)))
-        if(layer===0)text.replaceChildren(title('输入构成'),row('船型编码','3 维'),row('尺度与长宽比','2 维'),row('种子采样','6 维'))
+        if(layer===0)text.replaceChildren(title('输入构成'),row('船型编码','3 维'),row('尺度与长宽比','2 维'),
+          ...(values.length>11?[row('船体造型',(values.length-11)+' 维')]:[]),row('种子采样','6 维'))
         else if(layer===3)text.replaceChildren(title('模型输出 · 每组 11 个控制值'),plot(vectors))
-        else text.replaceChildren(title('计算'),row('激活函数','tanh'),row('输入维数',layer===1?11:40),row('连接数',layer===1?440:1600))
+        else text.replaceChildren(title('计算'),row('激活函数','tanh'),row('输入维数',layers[layer-1].length),row('连接数',layers[layer-1].length*values.length))
       }
     }else if(stage===2){
       const {vectors}=ship.construction
       const s=ship.sections[step-1]
       label='横剖面';value='第 '+pad(step)+' 道';amount=step+' / 65'
       source='样条插值与几何约束';ratio=step/65
-      caption='11 维输入  →  55 个控制值  →  65 道剖面'
+      caption=vectors.input.length+' 维输入  →  '+vectors.output.length+' 个控制值  →  65 道剖面'
       hint='金线为当前剖面'
       note='上图按行缩放，展示解码器原始输出。三维剖面经过样条插值、比例调整和边界约束。'
       panels=()=>{info.replaceChildren(title('模型输出 · 每组 11 个控制值'),plot(vectors))

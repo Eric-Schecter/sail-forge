@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN" data-form>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>船型图鉴 · SailForge</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div id="viewer"></div>
+  <main>
+    <div class="row" id="studioBar">
+      <header><svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M3 34l40-3-7 8H12zM21 7v23H7Q17 21 21 7m3-4v27l16-2Q31 22 24 3M5 42q16 3 38-2Q22 49 5 42"/></svg>SailForge <span id="section">船型图鉴</span></header>
+      <div class="row" id="loftControls" hidden>
+        <div class="switch" role="group" aria-label="船体生成模型" data-part="CVAE">
+          <button id="loftV1" aria-pressed="true" aria-label="CVAE 1" title="原版船体模型">1</button>
+          <button id="loftV2" aria-pressed="false" aria-label="CVAE 2" title="新版船体模型">2</button>
+        </div>
+        <div class="switch" role="group" aria-label="船首与船尾造型" data-part="首尾">
+          <button id="endsV1" aria-pressed="true" aria-label="原版首尾" title="沿用原版船首和船尾">1</button>
+          <button id="endsV2" aria-pressed="false" aria-label="新版首尾" title="按船体参数塑造船首和船尾">2</button>
+        </div>
+        <div id="deckChoice" class="switch" role="group" aria-label="甲板与艏艉楼结构" data-part="甲板">
+          <button id="decksV1" aria-pressed="true" aria-label="原版甲板" title="沿用原版甲板和艏艉楼">1</button>
+          <button id="decksV2" aria-pressed="false" aria-label="新版甲板" title="按船体参数布置甲板和艏艉楼">2</button>
+        </div>
+        <div class="switch" role="group" aria-label="桅杆、船帆与索具" data-part="帆装">
+          <button id="rigV1" aria-pressed="true" aria-label="原版帆装" title="显示整船并使用原版帆装">1</button>
+          <button id="rigV2" aria-pressed="false" aria-label="新版帆装" title="显示整船并使用新版桅杆、船帆与索具">2</button>
+        </div>
+        <div class="switch" role="group" aria-label="船首像、船尾雕花与舷侧装饰" data-part="雕饰">
+          <button id="ornamentsV1" aria-pressed="true" aria-label="原版雕饰" title="沿用原版雕饰">1</button>
+          <button id="ornamentsV2" aria-pressed="false" aria-label="新版雕饰" title="按船型生成船首像、船尾雕花与舷侧纹饰">2</button>
+        </div>
+        <div class="switch" role="group" aria-label="显示与导出范围">
+          <button id="fullShip" aria-pressed="true">整船</button>
+          <button id="bareHull" aria-pressed="false">裸船体</button>
+        </div>
+      </div>
+    </div>
+    <div id="framing"></div>
+    <div id="caption">
+      <div class="row"><div><small id="en"></small><h1 id="name">正在准备船坞</h1></div><button id="export" disabled>↓ 导出 GLB</button></div>
+      <p id="stats"></p>
+      <p id="description"></p>
+      <div class="row">
+        <button id="details">母版详情</button><a id="source" target="_blank" rel="noopener noreferrer">史料来源 ↗</a>
+        <button id="compare" hidden><span>用此描述</span>检索母版 ↗</button>
+        <button id="inspectDeck" hidden title="临时隐藏帆装，导出仍为整船">俯看甲板</button>
+        <div id="focusControls" class="switch" role="group" aria-label="局部特写，临时隐藏帆装，导出仍为整船" hidden>
+          <button data-focus="bow" title="聚焦船首像，临时隐藏帆装，导出仍为整船" aria-pressed="false">船首</button>
+          <button data-focus="stern" title="聚焦船尾雕刻，临时隐藏帆装，导出仍为整船" aria-pressed="false">船尾</button>
+          <button data-focus="side" title="聚焦舷侧装饰，临时隐藏帆装，导出仍为整船" aria-pressed="false">舷侧</button>
+        </div>
+        <button id="shuffle">换个种子</button><button id="reset">复位</button>
+      </div>
+      <p id="error" role="alert"></p>
+    </div>
+  </main>
+  <aside>
+    <nav class="row" aria-label="设计方式">
+      <div class="switch">
+        <button id="atlasMode" aria-pressed="true">船型检索</button>
+        <button id="mlpMode" aria-pressed="false">MLP 试造</button>
+      </div>
+      <small id="mode" role="status">正在加载本地索引</small>
+    </nav>
+    <section id="trial" hidden>
+      <form id="brief">
+        <div class="row">
+          <label for="prompt">造船描述</label>
+          <div class="switch" role="group" aria-label="同种子对比模型">
+            <button type="button" id="modelV1" aria-pressed="false" title="只用文字预测">MLP 1</button>
+            <button type="button" id="modelV2" aria-pressed="false" title="用文字和检索结果共同预测">MLP 2 · 检索</button>
+            <button type="button" id="modelV3" aria-pressed="true" title="继承母版特征，按描述调整局部">MLP 3 · 继承</button>
+          </div>
+        </div>
+        <textarea id="prompt" rows="3" maxlength="320" required placeholder="描述船型、用途、航行环境或帆装…" autocomplete="off"></textarea>
+        <div class="row submit">
+          <button id="generate">生成</button>
+          <span id="progress" role="status"></span>
+        </div>
+      </form>
+      <section id="surface" aria-label="材质">
+        <div class="row">
+          <div id="materialChoice" class="switch" role="group" aria-label="材质版本">
+            <button id="materialsV1" aria-pressed="true" title="原版材质">材质 1</button>
+            <button id="materialsV2" aria-pressed="false" title="新版材质，可调整船龄、工艺与维护程度">材质 2</button>
+          </div>
+          <button id="finishReset" hidden>恢复默认</button>
+        </div>
+        <div id="finishControls" hidden>
+          <label for="age">船龄</label><input id="age" type="range" min="0" max="100" title="新造 → 老旧"><output for="age"></output>
+          <label for="craft">工艺</label><input id="craft" type="range" min="0" max="100" title="粗制 → 精制"><output for="craft"></output>
+          <label for="care">维护</label><input id="care" type="range" min="0" max="100" title="失修 → 精心养护"><output for="care"></output>
+        </div>
+      </section>
+      <div id="samples" aria-label="示例描述">
+        <button data-prompt="融合福船和维京长船的双桅探险船，配备划桨和红色硬帆">混合探险船</button>
+        <button data-prompt="皇家加莱船，改成三桅，适合远洋探险" data-edit-default>三桅皇家加莱</button>
+        <button data-prompt="澳门中葡帆船，只把帆改为蓝色">只改帆色</button>
+        <button data-prompt="维京长船换上福船的帆装">借用帆装</button>
+        <button data-prompt="澳门中葡帆船">澳门中葡帆船</button>
+        <button data-prompt="轻型加莱船">轻型加莱船</button>
+        <button data-prompt="内河没有风，水浅，沿途经常要从很矮的桥下穿过">过矮桥</button>
+        <button data-prompt="舰队正面作战的宽体战舰，双层火炮，三桅白色横帆">双层炮舰</button>
+        <button data-prompt="沿海岸侦察的轻型快船，船身狭长，只有一面蓝色三角帆">侦察船</button>
+      </div>
+      <section id="results" hidden>
+        <p id="references" role="status"></p>
+        <p id="inheritance" hidden></p>
+        <div class="row">
+          <h2>造型对比</h2>
+          <div class="switch" aria-label="切换 3D 预览">
+            <button id="viewRaw" aria-pressed="false">原始预测</button>
+            <button id="viewFinal" aria-pressed="true">最终成品</button>
+          </div>
+        </div>
+        <table aria-label="造型参数对比">
+          <thead><tr><th scope="col">参数</th><th scope="col">原始预测</th><th scope="col">最终成品</th></tr></thead>
+          <tbody id="predictions"></tbody>
+        </table>
+        <h3>按描述调整的部分</h3>
+        <p id="overrides"></p>
+        <a id="trialRecipe" download>下载预测和成品参数 ↓</a>
+      </section>
+    </section>
+    <div class="search">
+      <form><input type="search" id="query" maxlength="320" aria-label="船名或特征" placeholder="船名、用途或外观特征" autocomplete="off"><button>查找</button></form>
+      <div class="examples"><button>郑和宝船</button><button>瓦萨号战舰</button><button>金天鹅御舟</button><button>皇家加莱船</button></div>
+    </div>
+    <div class="row bar">
+      <b id="count" role="status"></b><button id="all" hidden>全部船型</button>
+      <select aria-label="筛选船型" id="group"><option value="">全部船型</option><option value="new">本次新增</option></select>
+    </div>
+    <div id="list"></div>
+    <footer id="atlasFoot">文字检索整艘母版，换种子可在设计范围内变化。<br>造型参考史料，尺寸与配色为创作设定。</footer>
+    <footer id="trialFoot" hidden>本机运行 · BGE 编码描述，MLP 预测造型参数。<br>两种预览都经过几何约束。成品额外应用明确指令。</footer>
+  </aside>
+  <dialog>
+    <form method="dialog"><h2></h2><button>关闭</button></form>
+    <p id="context"></p><p id="note"></p>
+    <section id="design"><b id="limits"></b><p id="stations"></p></section>
+    <details><summary>34 项语义设定</summary><dl></dl><p>桅杆按船尾至船首排列，数字代表横帆层数。</p></details>
+    <div class="row" id="status"><small>母版 V2 · 待美术验收</small><a id="recipe">下载母版 JSON ↓</a></div>
+  </dialog>
+  <script type="module" src="./app.js"></script>
+</body></html>

@@ -42,7 +42,7 @@ export function archivedEvents(readings,index,wide){
 }
 export function makeLog(mode,steps,reading,stats,{cached=false,reference,locked=false,fallback=false}={}){
   const signals=steps.some(e=>e.signal)?steps.map(e=>e.signal??null):undefined
-  return {mode,signals,...(reading?.questions?{designer:{version:1,model:reading.model,questions:reading.questions,
+  return {mode,signals,retrieval:reading?.retrieval,...(reading?.questions?{designer:{version:1,model:reading.model,questions:reading.questions,
     visual:reading.visual,recalled:reading.recalled,lexicon:reading.lexicon,catalog:reading.catalog,document:reading.document,style:reading.style,translation:reading.translation,mission:reading.mission,observations:reading.observations}}:{}),steps:steps.map(({key,value,alphabet,weights,audit})=>({
     key,value,alphabet,weights,audit
   })),cached,locked,fallback,reference:reference?.valid?reference.masts.length:undefined,

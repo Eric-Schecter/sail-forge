@@ -30,6 +30,9 @@ export function openLoft(job,program,ratios=job.ratios??{}){
   const ref=reference?.valid?reference:null
   const q=ref?.quarter,profile=ref?.marine
   const count=countWords.indexOf(x.count)
+  // Only the local catalog supplies authored internal dimensions. Apply them
+  // at the corresponding construction stage, before computing dependent parts.
+  const mould=job.mould
   p.seed=planSeed(seed,variation)
   const stream=part=>random((p.seed^digest('loft/'+part))>>>0)
   let roll=stream('hull')
@@ -48,6 +51,10 @@ export function openLoft(job,program,ratios=job.ratios??{}){
   const ratio=fit('beam',value('beam','细窄中宽',[6.24,4.88,3.83,2.95],.18),ref?.aspect,.95)
   p.length=e.length??(e.beam&&!fixed.size?e.beam*ratio:fit('size',value('size','小中大巨',[21,33,46,59],3.2),ref?.length))
   p.beam=e.beam??p.length/ratio
+  if(mould&&program.size){
+    p.length=mould.length
+    p.beam=program.beam?mould.beam:p.length/ratio
+  }
   if(locks.size||locks.hull){p.length=current.length;p.beam=current.beam}
   const breadth=clip((3.92-p.length/p.beam)*.77,-1,1)
   h.peak=value('balance','后中前',[36,46,57],3.6)+4*breadth
@@ -66,6 +73,11 @@ export function openLoft(job,program,ratios=job.ratios??{}){
   if(x.bottom==='平')h.rocker=Math.min(-64,h.rocker)
   if(fixed.bottom==='平'){h.rocker=-90;h.round=82}
   if(fixed.depth)h.draft=fixed.depth==='浅'?-84:81
+  if(mould){
+    if(program.balance)h.peak=mould.hull.peak
+    if(program.beam)h.waist=mould.hull.waist
+    if(program.bottom)h.rocker=mould.hull.rocker
+  }
   p.hullMix=conditionMix(p.length/p.beam,h.mid/100,h.round/100)
   p.type=['caravel','galleon','fluyt'][p.hullMix.indexOf(Math.max(...p.hullMix))]
   if(locks.hull){
@@ -119,7 +131,12 @@ export function openLoft(job,program,ratios=job.ratios??{}){
   }
   const run=p.length*(.97-(d.aft+d.fore)/100)
   const pairs=covered?run/vary(1.2,.13)*(q?.bankScale||1):fittedPairs(p,vary(x.oars==='密'?1.34:1.7,.16))
-  d.oars=row?Math.round(o.pairs??pairs):0
+  d.oars=row?Math.round(mould?.oars??o.pairs??pairs):0
+  if(mould?.deck){
+    if(program.house&&program.lights&&mould.deck.lattice)d.lattice=1
+    if(program.beak&&mould.deck.neck)d.neck=mould.deck.neck
+    if(program.oars&&mould.deck.thwarts)d.thwarts=1
+  }
   d.shields=+(x.shields==='有')
   if(locks.deck)p.deck=structuredClone(current.deck)
 
@@ -135,7 +152,7 @@ export function openLoft(job,program,ratios=job.ratios??{}){
   const nose=roll()*.1-.05
   const positions=Array.from({length:count},(_,i)=>{
     const t=i/Math.max(count-1,1)
-    return measured?.[i].x??(count===1?vary(51,5):mix(left,right,t)+Math.sin(t*Math.PI)*nose*100)
+    return mould?.stations[i]?.x??measured?.[i].x??(count===1?vary(51,5):mix(left,right,t)+Math.sin(t*Math.PI)*nose*100)
   })
   const main=count===2&&swept?1:Math.max(0,Math.floor((count-1)*.5))
   r.masts=positions.map((pos,i)=>{
@@ -161,6 +178,9 @@ export function openLoft(job,program,ratios=job.ratios??{}){
       width=scale*Math.min(space*.98,i||count===1?53:count===2?38:30)
       height=Math.min(height,Math.max(39,Math.min(width,space*.81)*3.26))
     }
+    const station=mould?.stations[i]
+    if(station&&program.height)height=station.h
+    if(station&&program.span)width=station.w
     if(kind.startsWith('square'))height=Math.max(height,15*Number(kind.at(-1)))
     const proposed=value('tilt','前直后',[-5,0,8],1.8)
     const rake=fixed.tilt?proposed:sample?.rake??proposed

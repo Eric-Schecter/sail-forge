@@ -15,6 +15,8 @@ import {oarRequest} from '../design/rowing.js'
 import {author} from './author.js'
 import {architect,splitDesigns} from './architect.js'
 import {glmDesign} from './glm.js'
+import {cardName,matchBrief,buildMatch,designBrief} from './archetypes/main.js'
+import {cardMould} from './archetypes/catalog.js'
 import {designWatch} from './progress-net.js'
 import {notebook,subject} from './notebook.js'
 import {sketch,sketchSteps} from './structure.js'
@@ -33,6 +35,8 @@ const query=new URLSearchParams(location.search)
 if(query.has('form'))document.documentElement.setAttribute('data-form','')
 const live=document.documentElement.hasAttribute('data-live')||query.has('live')
 const glm=live&&document.documentElement.hasAttribute('data-glm')
+const retrieval=glm&&document.documentElement.hasAttribute('data-retrieval')
+const textOnly=document.documentElement.hasAttribute('data-text-only')
 const opening=live?examples[1][1]:first
 const starter=live&&!query.has('compose')
 const finalView=live?{stage:'ship',progress:1}:undefined
@@ -56,6 +60,8 @@ let running=false,toastTimer,shown,queue,working=false,lastInterpret,requestId=0
 let derived=false,generated=false,defaultBrief=true
 const nameFor=p=>{
   if(p.callSign)return p.callSign+'号'
+  const matched=retrieval&&cardName(catalogue.find(p)?.entry.log?.retrieval?.id)
+  if(matched)return matched
   if(p.role&&p.deck.crest!=null)return ['无','单','双','三','四','五'][p.rig.masts.length]+'桅'+namesByRole[p.role]
   if(namesByRole[p.role])return namesByRole[p.role]
   const main=p.rig.masts.reduce((a,b)=>a&&a.h>b.h?a:b,null)
@@ -88,6 +94,10 @@ function showError(e){
   $('message').textContent='未完成这一步。'+e.message.slice(0,190)
   toast('操作未完成，请查看输入框上方提示')
 }
+if(textOnly){
+  // Remove the file input itself, including the sample and photo notebook.
+  for(const el of $$('[data-image-input]'))el.remove()
+}else if(!live)$('prompt').placeholder='描述你想要的船，或添加参考图…'
 for(const el of $$('[data-i]'))el.innerHTML=icon(el.dataset.i)
 // Live keeps only the weight location as form state. Older workbench
 // builds still need their independent inference settings.
@@ -107,6 +117,7 @@ const notes=notebook(()=>localStorage)
 let lastSurvey,rememberTitle
 window.addEventListener('storage',()=>{lastInterpret=null;refreshNote()})
 function refreshNote(){
+  if(textOnly)return
   const enabled=openDesign($('source').value)
   const name=enabled&&subject($('prompt').value)
   const stored=name&&notes.read(name)
@@ -129,7 +140,7 @@ function keepSurvey(name){
   rememberTitle=null
   refreshNote()
 }
-$('noteButton').onclick=()=>{
+if(!textOnly)$('noteButton').onclick=()=>{
   if(running)return
   const name=subject($('prompt').value)
   if(!name||!originalImage)return
@@ -139,7 +150,7 @@ $('noteButton').onclick=()=>{
     refreshNote()
   }
 }
-$('forgetNote').onclick=()=>{
+if(!textOnly)$('forgetNote').onclick=()=>{
   if(running)return
   if(notes.forget(subject($('prompt').value))){
     lastInterpret=null
@@ -224,9 +235,8 @@ if(live){
       view.sails.toggle()
     }
   }
-  $('prompt').placeholder='描述你想要的船…'
   $('simpleReturn').onclick=()=>{selectTab('dream');simpleFallback(true)}
-  $('briefMore').onclick=()=>$('photo').click()
+  if(!textOnly)$('briefMore').onclick=()=>$('photo').click()
   strip=partStrip({get:()=>current,select:selectPart,
     cancel:()=>finishEdit('cancel'),commit:()=>finishEdit('save'),download:()=>$('export').click()})
   bindPartSelection(view,()=>{
@@ -317,8 +327,10 @@ function refresh(){
   $('redo').disabled=!future.length||running
   document.querySelector('.history').hidden=!history.length&&!future.length
   $('go').disabled=$('more').disabled=$('random').disabled=running||inline
-  $('briefMore').disabled=running
-  $('noteButton').disabled=$('forgetNote').disabled=$('remove').disabled=$('flip').disabled=running
+  if(!textOnly){
+    $('briefMore').disabled=running
+    $('noteButton').disabled=$('forgetNote').disabled=$('remove').disabled=$('flip').disabled=running
+  }
   for(const el of $$('.shipActions,#shipMenu button'))el.disabled=running||working||inline
   $('simpleReturn').disabled=running
   for(const el of $$('[data-lock]'))el.disabled=running
@@ -822,7 +834,7 @@ function updateReference(){
   $('refbig').src=$('overlay').src=display.toDataURL('image/png')
 }
 async function useFile(file){
-  if(!file||running)return
+  if(textOnly||!file||running)return
   if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>20*1024**2)throw Error('请使用 20 MB 以内的 JPG、PNG 或 WebP 图片。')
   const img=await createImageBitmap(file)
   if(img.width*img.height>44e6){img.close();throw Error('图片过大，请缩小到 4400 万像素以内。')}
@@ -832,22 +844,24 @@ async function useFile(file){
   updateReference()
   $('message').textContent=''
 }
-$('photo').onchange=()=>{useFile($('photo').files[0]).catch(showError);$('photo').value=''}
-$('drop').onkeydown=ev=>{if(['Enter',' '].includes(ev.key)){ev.preventDefault();$('photo').click()}}
-$('flip').onclick=()=>{flipped=!flipped;updateReference()}
-$('remove').onclick=()=>{originalImage?.close?.();originalImage=null;updateReference()}
-$('enlarge').onclick=()=>$('dialog').showModal()
-$('close').onclick=()=>$('dialog').close()
-$('sample').onclick=async()=>{
-  try{
-    const res=await fetch('__EXAMPLE_IMAGE__')
-    await useFile(await res.blob())
-  }catch(e){showError(e)}
+if(!textOnly){
+  $('photo').onchange=()=>{useFile($('photo').files[0]).catch(showError);$('photo').value=''}
+  $('drop').onkeydown=ev=>{if(['Enter',' '].includes(ev.key)){ev.preventDefault();$('photo').click()}}
+  $('flip').onclick=()=>{flipped=!flipped;updateReference()}
+  $('remove').onclick=()=>{originalImage?.close?.();originalImage=null;updateReference()}
+  $('enlarge').onclick=()=>$('dialog').showModal()
+  $('close').onclick=()=>$('dialog').close()
+  $('sample').onclick=async()=>{
+    try{
+      const res=await fetch('__EXAMPLE_IMAGE__')
+      await useFile(await res.blob())
+    }catch(e){showError(e)}
+  }
 }
 for(const type of ['dragover','dragleave','drop'])document.addEventListener(type,ev=>{
   if(!ev.dataTransfer.types.includes('Files'))return
   ev.preventDefault()
-  if(editing)return
+  if(textOnly||editing)return
   $('drop').classList.toggle('drag',type==='dragover')
   if(type==='drop'&&!running){
     const f=ev.dataTransfer.files[0]
@@ -857,6 +871,12 @@ for(const type of ['dragover','dragleave','drop'])document.addEventListener(type
   }
 })
 document.addEventListener('paste',ev=>{
+  if(textOnly){
+    // Some applications put both a bitmap and text on the clipboard.
+    // A textarea can accept its plain text without reading the image.
+    if(ev.clipboardData?.files.length&&!ev.clipboardData.types.includes('text/plain'))ev.preventDefault()
+    return
+  }
   if(editing)return
   const f=ev.clipboardData.files[0]
   if(f&&f.type.startsWith('image/')){ev.preventDefault();selectTab('dream');useFile(f).catch(showError)}
@@ -953,11 +973,14 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
   const seed=clip(Math.round(Number($('seed').value))||0,0,4294967295)
   $('seed').value=seed
   $('message').textContent=''
-  const scope=initial&&(glm||!(live&&local&&query.has('compose')))?'light':$('source').value
-  const title=openDesign(scope)&&subject(prompt)
+  const requested=initial&&(glm||!(live&&local&&query.has('compose')))?'light':$('source').value
+  // The text-only edition never recalls a photo survey or routes a prompt
+  // to the image service, even with old browser storage or a legacy URL.
+  const title=!textOnly&&openDesign(requested)&&subject(prompt)
   const note=!originalImage&&title?notes.read(title):null
-  const reference=note?.ref||inputReference
-  const image=sourceCanvas
+  const reference=textOnly?null:note?.ref||inputReference
+  const image=textOnly?null:sourceCanvas
+  const scope=textOnly?'mlp':retrieval&&requested==='glm'&&!image&&!reference&&!note?'atlas':requested
   if(scope==='folder'&&!folderReady()){
     warn('先选择权重目录，或切换到本机轻量模型')
     return
@@ -966,6 +989,26 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
     $('message').textContent=reference.reason+' 也可以移除图片后用文字生成。'
     toast('这张图未识别出可靠的侧面轮廓')
     return
+  }
+  // Resolve all requested ships before changing the displayed ship or the dock.
+  // A failed model load leaves the last ship, history and camera intact.
+  const t0=performance.now()
+  const matches=[]
+  const localTasks=scope==='mlp'||scope==='atlas'?splitDesigns(prompt):null
+  if(localTasks){
+    running=true
+    refresh()
+    busy(scope==='mlp'?'本地设计中…':'检索船型…')
+    $('designWatch').toggleAttribute('data-small',!!shown)
+    designProgress(scope==='mlp'?'request':'atlas')
+    try{
+      for(const task of localTasks){
+        const result=scope==='mlp'?await designBrief(task,seed,locks,current):await matchBrief(task.prompt)
+        if(result.message){warn(result.message);return}
+        matches.push(result)
+      }
+    }catch(e){showError(e);return}
+    finally{designProgress('end');running=false;busy();refresh()}
   }
   const origin=reviewOrigin??scene
   const keepBrief=compact()
@@ -976,7 +1019,6 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
   if(swapping)view.hold(true)
   study?.close(keepBrief)
   clearTimeout(toastTimer);$('toast').textContent=''
-  const t0=performance.now()
   running=true
   refresh()
   busy(initial?'唤醒造船所…':'读取设计要求…')
@@ -991,7 +1033,7 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
       finally{if(swapping)view.hold(false)}
     }
     const open=openDesign(scope)
-    const requests=open?splitDesigns(prompt):routeBrief(prompt,reference,live)
+    const requests=localTasks||(open?splitDesigns(prompt):routeBrief(prompt,reference,live))
     const wide=$('wide').checked
     const fresh=!open&&!reference&&requests.every(task=>task.role||task.openGalleon)&&!(initial&&replay)&&!(locks.hull&&current.type!=='galleon')
     const batch=!live||/[三3]\s*(?:艘|条|款|个方案)/.test(prompt)
@@ -1004,14 +1046,17 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
       if(stream)stream.accept(i,event)
       else study?.picked(i,event)
     }
-    const settings=task=>({...task,seed,note,reference,locks,current,wide,live,architect:open})
+    const settings=task=>({...task,seed,note,reference,locks,current,wide,live,architect:open,
+      ...(scope==='atlas'?{prompt:'',mould:cardMould(matches[tasks.indexOf(task)].retrieval.id,seed,task.variation)}:{})})
     const base=task=>{
       const i=tasks.indexOf(task)
       return {...settings(task),observe:observe(i),flush:stream?.flush,onName:name=>stream?.named(i,name)}
     }
     const separateProcess=query.has('process')||document.body.hasAttribute('data-process')
     const inline=!!study&&(rebuild||$('autoProcess').checked)&&!separateProcess
-    const streaming=live&&inline&&(fresh||scope!=='light')&&!(initial&&query.get('study')==='yard')
+    // The MLP produces one complete numeric plan. Let finishConstruction
+    // animate its real mesh operations without synthesising token events.
+    const streaming=scope!=='mlp'&&live&&inline&&(fresh||scope!=='light')&&!(initial&&query.get('study')==='yard')
     // Restoring the catalogue and opening the lightweight starter should
     // not send a new ship down the slip. A new brief always starts here.
     const constructing=creating&&inline&&(!initial||!starter&&!yardEntry&&!replay)
@@ -1037,8 +1082,8 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
       if(inline){
         selectTab('dream')
         study.begin({...opts,finishes:shown?.construction?.surface?.finishes,
-          loadingModel:scope!=='light'&&scope!=='glm'&&!reusesModel(scope)})
-        if(streaming)document.body.removeAttribute('data-opening')
+          loadingModel:scope!=='light'&&scope!=='glm'&&!localTasks&&!reusesModel(scope)})
+        if(streaming||scope==='mlp')document.body.removeAttribute('data-opening')
       }
       // WebGL has no Nova construction scene. Keep the compact wait meter
       // visible instead of covering it with the legacy process dialog.
@@ -1049,10 +1094,14 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
     let readings=[],engine='轻量模型',cached=false,fallback=false
     const reviewing=initial&&replay?.readings?.length===tasks.length
     if(reviewing){readings=replay.readings;engine='Qwen 3.5 回看 + CVAE';cached=true}
+    else if(scope==='mlp'){
+      readings=matches
+      engine='本地 BGE · MLP V4 + CVAE V2'
+    }
     else if(scope!=='light'){
       let inYard=false
       try{
-        if(stream||scope==='glm'||!lastInterpret||lastInterpret.prompt!==prompt||lastInterpret.source!==scope||lastInterpret.signature!==signature){
+        if(stream||scope==='glm'||scope==='atlas'||!lastInterpret||lastInterpret.prompt!==prompt||lastInterpret.source!==scope||lastInterpret.signature!==signature){
           const values=[]
           for(const [i,task] of tasks.entries()){
             const report=(m,loading)=>{
@@ -1060,7 +1109,9 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
               flow.status(i,m);study?.status(i,m,loading)
             }
             if(fresh||open)report('构思新船')
-            if(scope==='glm'){
+            if(scope==='atlas'){
+              values.push(await buildMatch(matches[i],base(task),report))
+            }else if(scope==='glm'){
               // Leave the ship visible during later requests in a batch.
               $('designWatch').toggleAttribute('data-small',!constructing||i>0)
               values.push(await glmDesign({...base(task),image,progress:designProgress},report))
@@ -1081,11 +1132,12 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
           flow.cached();study?.cached(captured)
         }
         readings=lastInterpret.values
-        engine=scope==='glm'?'GLM-4.6V-Flash · 图文设计 + CVAE':open?'Qwen 3.5 '+readings[0].model+' · 图文设计 + CVAE':fresh?'Qwen 3.5 + 结构模型 + CVAE':'Qwen 3.5 + CVAE'
+        engine=scope==='atlas'?(readings[0].retrieval.cosine==null?'本地关键词':'本地 BGE')+' · 船型检索 + CVAE':
+          scope==='glm'?'GLM-4.6V-Flash · 图文设计 + CVAE':open?'Qwen 3.5 '+readings[0].model+' · 图文设计 + CVAE':fresh?'Qwen 3.5 + 结构模型 + CVAE':'Qwen 3.5 + CVAE'
       }catch(e){
         // A construction error must be reported, never masquerade as a
         // language model failure or trigger a second, hidden generation.
-        if(inYard)throw e
+        if(inYard||scope==='atlas')throw e
         await stream?.flush()
         if(open){
           console.warn('Ship design unavailable',e)
@@ -1131,8 +1183,9 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
     const jobs=tasks.map((task,i)=>({...base(task),...readings[i]}))
     if(stream&&jobs.some((_,i)=>!stream.ships[i]))throw Error('模型未送出完整的设计参数')
     const choices=stream?stream.ships.map(ship=>ship.plan):
+      scope==='mlp'?readings.map(r=>r.plan):
       !open&&jobs.length===1&&batch?diverse(jobs[0]):jobs.map(job=>design(job))
-    const active=stream?choices.length-1:0
+    const active=stream||scope==='mlp'?choices.length-1:0
     for(const [index,p] of choices.entries()){
       busy('建造候选船　'+(index+1)+' / '+choices.length)
       study?.status(index,'建造候选船 '+(index+1)+' / '+choices.length)
@@ -1141,15 +1194,18 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
         return study?.build(index,stage,choices.length,p,geometry)
       })
       builds.push(ship)
-      if(!stream&&index===active)await finish(ship,index)
+      if(!stream&&(index===active||scope==='mlp'))await finish(ship,index)
       const job=jobs.length===1?jobs[0]:jobs[index]
-      const why=diagnostics(job.prompt,ship,engine,reference,job.intent)
+      const source=scope==='mlp'?'本地 BGE · '+job.network+' + CVAE V2':engine
+      const why=diagnostics(job.prompt,ship,source,reference,job.intent)
       const i=jobs.length===1?0:index
-      const mode=scope==='glm'?'glm':open?'qwen':fresh?(engine.includes('Qwen')?'qwen':'light'):captured[i].length?'reader':'plan'
+      const mode=scope==='mlp'?'plan':scope==='glm'||scope==='atlas'?scope:open?'qwen':fresh?(engine.includes('Qwen')?'qwen':'light'):captured[i].length?'reader':'plan'
       const log=makeLog(mode,captured[i],readings[i],ship.stats,{cached,reference,fallback,locked:Object.values(locks).some(Boolean)})
+      if(scope==='mlp')log.network=job.network
       flow.build(index,'portrait',p)
       if(!stream)study?.build(index,'portrait',choices.length,p)
-      staged.push({p,log,image:await portrait(ship.group),why,caption:equipment(p,ship.stats)})
+      const square=localTasks&&p.rig.masts.some(m=>m.sail.startsWith('square'))
+      staged.push({p,log,image:await portrait(ship.group,{portSide:square?false:undefined}),why,caption:equipment(p,ship.stats)})
       if(index!==active&&!stream)destroy(ship.group)
     }
     if(!initial)remember()
@@ -1233,7 +1289,7 @@ $('export').onclick=async()=>{
   finally{running=false;refresh();busy()}
 }
 document.addEventListener('keydown',ev=>{
-  if($('deleteShip').open||$('fleet').open||$('process').open||$('dialog').open||ev.isComposing)return
+  if($('deleteShip').open||$('fleet').open||$('process').open||$('dialog')?.open||ev.isComposing)return
   if(ev.key==='Escape'){
     if(strip?.visible)strip.hide()
     else if(opener)closePopup(true)
@@ -1292,7 +1348,7 @@ async function start(){
     }
   }catch(e){console.warn('Cannot restore local ships',e)}
   finally{running=false;busy();refresh()}
-  if(!generated&&live&&catalogue.wasCleared&&!replay&&!query.has('seed')){
+  if(!generated&&live&&(catalogue.wasCleared||retrieval&&starter)&&!replay&&!query.has('seed')){
     paintCards();simpleFallback(true);refresh();return
   }
   if(!generated)await generate({initial:true})

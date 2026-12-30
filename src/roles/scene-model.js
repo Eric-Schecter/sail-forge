@@ -86,10 +86,11 @@ export function decoderFrame(ship,net,n){
   const region=controlRegion(ship,index)
   const frame=loftFrame(ship,65,region)
   const field=decoderField(net,n,length,region)
+  for(const node of field.nodes)node.name=nodeName(node.layer,node.index,net.layers[0].length)
   const focus=field.focus
   return {...frame,field,region,nodes:field.nodes,anchor:focus.p,aim:vec(.01*length,.256*length,0),
     extent:{width:length*1.43,height:length*.89,depth:length*.106},
-    title:nodeName(focus.layer,focus.index),caption:focus.value.toFixed(5),layer:focus.layer,
+    title:focus.name,caption:focus.value.toFixed(5),layer:focus.layer,
     inputs:net.links[focus.layer].filter(l=>l.to===focus.index&&l.value!==0).slice(0,2)}
 }
 
@@ -112,7 +113,7 @@ export function networkFrame(ship,net,n){
     for(const [i,value] of layer.entries()){
       const u=Math.floor(i/rows)-(cols-1)*.5,v=i%rows-(rows-1)*.5
       const p=vec((k-1.5)*.293-.012*u,.36-v*.052,.055*u).multiplyScalar(length)
-      const node={number:++offset,p,value,layer:k,index:i,name:nodeName(k,i)}
+      const node={number:++offset,p,value,layer:k,index:i,name:nodeName(k,i,layers[0].length)}
       nodes.push(node);plane.push(p)
       if(offset===n)focus=node
       const size=r*(.47+.75*Math.sqrt(Math.abs(value)/max))

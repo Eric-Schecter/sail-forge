@@ -1,4 +1,3 @@
-import {nodeName} from './decoder-view.js'
 import {describeKey,describeValue} from './trace-data.js'
 import {guideSigns} from './guide-signs.js'
 import {sightSigns} from './sight-signs.js'
@@ -8,7 +7,7 @@ const context=['航速','运载','战斗','装饰','尺度','航程','隐蔽','�
 function probes(spec){
   const f=spec.field
   if(spec.nodes)return spec.nodes.map(node=>({...node,
-    title:nodeName(node.layer,node.index),line:'CVAE　'+signed(node.value)}))
+    title:node.name,line:'CVAE　'+signed(node.value)}))
   if(!f)return []
   if(f.live){
     // Live views accept no input. Only project the three readouts for
