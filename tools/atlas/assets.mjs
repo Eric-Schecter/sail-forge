@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto'
 import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {basename,dirname,join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {transformWithEsbuild} from 'vite'
 
 const cli=process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)
 const download=cli&&process.argv.includes('--download')
@@ -38,7 +39,33 @@ function cached(file,url,hash){
   return bytes
 }
 
-// Pages imports the checked bytes directly, without reading an old Atlas build.
+// The pinned Transformers.js distribution registers every text, image and
+// audio architecture dynamically. For BGE keep its shared core and BERT
+// classes, then let the bundler remove unreachable code. Fail closed if the
+// upstream layout changes. The standalone Qwen build uses the full runtime.
+async function bertRuntime(archive){
+  const bytes=execFileSync('tar',['-xzOf','-','package/dist/transformers.js'],{...options,input:archive})
+  assert.equal(sha256(bytes),'f9e04d8c2f7839e32b0b6cf8f63ae1d0e13b06b453fddffdb9a1f595a4c733b1')
+  const js=bytes.toString('utf8')
+  const registry=js.indexOf('// src/models/models.js')
+  const bert=js.indexOf('var BertPreTrainedModel =')
+  const end=js.indexOf('var BertForMaskedLM =')
+  const licenses=js.lastIndexOf('/*! Bundled license information:')
+  assert(registry>0&&bert>registry&&end>bert&&licenses>end)
+  const entry=js.slice(0,registry)+js.slice(bert,end)+`
+    MODEL_TYPE_MAPPING.set("BertModel", MODEL_TYPES.EncoderOnly)
+    MODEL_CLASS_TO_NAME_MAPPING.set(BertModel, "BertModel")
+    MODEL_NAME_TO_CLASS_MAPPING.set("BertModel", BertModel)
+    registerTaskMappings({encoder: new Map([["bert", "BertModel"]])})
+    export {env, BertTokenizer, BertModel}
+  `
+  const {code}=await transformWithEsbuild(entry,'bert.js',{
+    format:'esm',target:'es2022',minify:true,treeShaking:true,sourcemap:false,legalComments:'eof'
+  })
+  return Buffer.from('/*! Transformers.js modified for SailForge BGE text encoding. */\n'+code+js.slice(licenses))
+}
+
+// Build from checked packages without reading an old Atlas build.
 export const entries=new Map()
 const notices=[]
 for(const [name,pin] of Object.entries(packages)){
@@ -49,6 +76,10 @@ for(const [name,pin] of Object.entries(packages)){
     const file=execFileSync('tar',['-xzOf','-','package/'+member],{...options,input:bytes})
     assert.equal(sha256(file),hash,'Integrity mismatch for '+name+'/'+member)
     if(member==='LICENSE')notices.push(file.toString('utf8'))
+    else if(member==='dist/transformers.min.js'){
+      entries.set('runtime/transformers.min.js',await bertRuntime(bytes))
+      notices.push('SailForge modifies Transformers.js to export only the BERT encoder, tokenizer and environment.')
+    }
     else entries.set('runtime/'+basename(member),file)
   }
 }

@@ -28,7 +28,7 @@ export function selection(results){
 export async function encoder(){
   const runtime=new URL('./runtime/',location.href)
   const lib=new URL('transformers.min.js',runtime).href
-  const {env,AutoTokenizer,AutoModel}=await import(/* @vite-ignore */ lib)
+  const {env,BertTokenizer,BertModel}=await import(/* @vite-ignore */ lib)
   env.allowRemoteModels=false
   env.allowLocalModels=true
   // The tokenizer metadata probe only recognises path-only local URLs.
@@ -37,8 +37,8 @@ export async function encoder(){
   const base=runtime.href+'ort-wasm-simd-threaded.asyncify.'
   wasm.wasmPaths={mjs:base+'mjs',wasm:base+'wasm'}
   wasm.numThreads=1
-  const tokenizer=await AutoTokenizer.from_pretrained(modelId,{local_files_only:true})
-  const model=await AutoModel.from_pretrained(modelId,{device:'wasm',dtype:'q8',local_files_only:true})
+  const tokenizer=await BertTokenizer.from_pretrained(modelId,{local_files_only:true})
+  const model=await BertModel.from_pretrained(modelId,{device:'wasm',dtype:'q8',local_files_only:true})
   return async texts=>{
     const inputs=tokenizer(texts,{padding:true,truncation:true,max_length:512})
     const result=await model(inputs)
