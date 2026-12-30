@@ -8,7 +8,9 @@ SailForge 主页面与图鉴的 **MLP 试造** 共用 BGE、60 张母版和结�
 2. 执行 `npm run build:pages`，再执行 `npm run start:retrieval`，打开[主页面](http://127.0.0.1:5199/)。重新构建后请重启本地预览服务。
 3. 另一终端运行 `npm run test:retrieval`，检查指定船型改造、自由设计、借用帆装、建造动画、历史和 GLB 导出。测试会拦截站外请求和图文 API 调用。
 
-静态站点使用整个 `dist/pages/` 目录，保留其子目录结构。首次生成时浏览器按需加载同站点的 BGE 和 MLP 资源，后续生成复用已加载的模型。构建时如有匹配的图鉴索引就一起带入，缺失或过期时由浏览器重建。推理在浏览器内完成，无需 API Key、Cloudflare Worker 或 Python 服务。
+静态站点使用整个 `dist/pages/` 目录，保留其子目录结构。浏览器空闲或输入框获得焦点时并行加载 BGE、WASM、索引和 V4，V2 和 V3 按设计需求加载。开启省流量时等到点击生成才加载。浏览器通过 Cache Storage 按内容哈希复用已验证的资源，存储不可用时仍可在线生成。缺失或过期的图鉴索引由浏览器重建。推理在浏览器内完成，无需 API Key、Cloudflare Worker 或 Python 服务。
+
+使用 `node tools/atlas/delivery-bench.mjs dist/pages current 3` 可测三轮首次访问和重新打开页面的流量及耗时。测试在独立 Chrome 环境中运行，按 gzip 响应体统计，关闭普通 HTTP 缓存并保留应用缓存。结果保存在 `research/delivery/current.json`。
 
 ```text
 文字描述 → BGE 编码 → 检索母版

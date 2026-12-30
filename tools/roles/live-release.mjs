@@ -1,4 +1,4 @@
-import {existsSync,readFileSync,writeFileSync,mkdirSync,readdirSync,realpathSync} from 'node:fs'
+import {existsSync,readFileSync,writeFileSync,mkdirSync,readdirSync,realpathSync,unlinkSync} from 'node:fs'
 import {dirname,join,relative} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -27,11 +27,18 @@ function page(text){
 // Reject stale files and links before overwriting any part of a previous build.
 function writePages(entries){
   const output='dist/pages'
+  // Migrate an existing generated directory only if the obsolete pair
+  // matches the previous pinned release byte-for-byte.
+  const previous=JSON.parse(readFileSync('tools/roles/browser-runtime.json','utf8'))['onnxruntime-web'].files
+  const obsolete=[]
   function inspect(prefix){
     for(const item of readdirSync(output+'/'+prefix,{withFileTypes:true})){
       const path=prefix+item.name
       if(item.isDirectory()&&[...entries.keys()].some(file=>file.startsWith(path+'/'))){
         inspect(path+'/')
+      }else if(item.isFile()&&prefix==='runtime/'&&!entries.has(path)&&
+        previous['dist/'+item.name]===hash(readFileSync(join(output,path)))){
+        obsolete.push(join(output,path))
       }else{
         assert(item.isFile()&&entries.has(path),'Unexpected entry in Pages output: '+path)
       }
@@ -40,6 +47,7 @@ function writePages(entries){
   mkdirSync(output,{recursive:true})
   assert.equal(relative(output,realpathSync(output)),'','Pages output must not be a link')
   inspect('')
+  for(const path of obsolete)unlinkSync(path)
   for(const [file,data] of entries){
     const path=join(output,file)
     mkdirSync(dirname(path),{recursive:true})
@@ -80,10 +88,15 @@ if(glm){
       }catch{console.warn('Stale ship index. The browser will regenerate it locally.')}
     }
     entries.set('index-vectors.json',index)
-    entries.set('index.html',site)
+    const pins=Object.fromEntries([...entries].filter(([file])=>file!=='MODEL-NOTICES.txt')
+      .map(([file,data])=>[file,hash(data)]))
+    const manifest='<script type="application/json" id="ship-assets">'+JSON.stringify(pins).replaceAll('<','\\u003c')+'</script>'
+    const pinned=site.replace('</head>',()=>manifest+'</head>')
+    assert(pinned.includes(manifest))
+    entries.set('index.html',pinned)
     entries.set('.nojekyll','')
     writePages(entries)
-    console.log('SailForge Pages',entries.size,'files,',Buffer.byteLength(site),'HTML bytes')
+    console.log('SailForge Pages',entries.size,'files,',Buffer.byteLength(pinned),'HTML bytes')
     process.exit(0)
   }
   writeFileSync('release/SailForge-'+name+'.html',html)

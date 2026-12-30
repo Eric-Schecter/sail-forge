@@ -1,3 +1,5 @@
+import {assetBytes,moduleSource} from './assets.js'
+
 export const modelId='Xenova/bge-small-zh-v1.5'
 const fold=text=>text.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase()
   .replace(/[^a-z0-9\p{Script=Han}]+/gu,' ').trim()
@@ -25,20 +27,49 @@ export function selection(results){
   const weak=first.cosine===null?first.lexical<.1:first.cosine<.58&&first.lexical<.1
   return weak?'weak':'single'
 }
+async function loadBert(){
+  const base='runtime/ort-wasm-simd-threaded.'
+  const dir='models/'+modelId+'/'
+  const files=['onnx/model_quantized.onnx','config.json','tokenizer.json','tokenizer_config.json']
+  // Download the model, tokenizer and runtime together. A tokenizer metadata
+  // probe may read a file twice, so serve all library requests from this batch.
+  const [resources,binary,library,factory]=await Promise.all([
+    Promise.all(files.map(async file=>[new URL(dir+file,location.href).href,await assetBytes(dir+file)])),
+    assetBytes(base+'wasm'),moduleSource('runtime/transformers.min.js'),moduleSource(base+'mjs')
+  ])
+  const data=new Map(resources)
+  const urls=[library,factory].map(v=>typeof v==='string'?v:URL.createObjectURL(v))
+  try{
+    const {env,BertTokenizer,BertModel}=await import(/* @vite-ignore */ urls[0])
+    env.allowRemoteModels=false
+    env.allowLocalModels=true
+    env.localModelPath=new URL('./models/',location.href).pathname
+    env.useBrowserCache=env.useWasmCache=false
+    env.fetch=async path=>{
+      const bytes=data.get(new URL(path,location.href).href)
+      if(!bytes)return new Response(null,{status:404})
+      return new Response(bytes,{headers:{'Content-Length':String(bytes.byteLength)}})
+    }
+    const wasm=env.backends.onnx.wasm
+    wasm.wasmPaths={mjs:urls[1]}
+    wasm.wasmBinary=new Uint8Array(binary)
+    wasm.numThreads=1
+    try{
+      return await Promise.all([
+        BertTokenizer.from_pretrained(modelId,{local_files_only:true}),
+        BertModel.from_pretrained(modelId,{device:'wasm',dtype:'q8',local_files_only:true})
+      ])
+    }finally{
+      data.clear()
+      delete wasm.wasmBinary
+    }
+  }finally{
+    for(const url of urls)if(url.startsWith('blob:'))URL.revokeObjectURL(url)
+  }
+}
+
 export async function encoder(){
-  const runtime=new URL('./runtime/',location.href)
-  const lib=new URL('transformers.min.js',runtime).href
-  const {env,BertTokenizer,BertModel}=await import(/* @vite-ignore */ lib)
-  env.allowRemoteModels=false
-  env.allowLocalModels=true
-  // The tokenizer metadata probe only recognises path-only local URLs.
-  env.localModelPath=new URL('./models/',location.href).pathname
-  const wasm=env.backends.onnx.wasm
-  const base=runtime.href+'ort-wasm-simd-threaded.asyncify.'
-  wasm.wasmPaths={mjs:base+'mjs',wasm:base+'wasm'}
-  wasm.numThreads=1
-  const tokenizer=await BertTokenizer.from_pretrained(modelId,{local_files_only:true})
-  const model=await BertModel.from_pretrained(modelId,{device:'wasm',dtype:'q8',local_files_only:true})
+  const [tokenizer,model]=await loadBert()
   return async texts=>{
     const inputs=tokenizer(texts,{padding:true,truncation:true,max_length:512})
     const result=await model(inputs)
@@ -63,8 +94,8 @@ export function retriever(cards){
   const documents=rows.flatMap(r=>[r.zh,r.en])
   const signature=JSON.stringify([modelId,'q8-cls-v1',documents])
   let encode,index
-  async function ready(prebuilt){
-    const run=await encoder()
+  async function ready(indexData){
+    const [run,prebuilt]=await Promise.all([encoder(),indexData])
     let vectors=prebuilt?.signature===signature&&prebuilt.vectors
     if(!Array.isArray(vectors)||vectors.length!==documents.length||
        vectors.some(v=>!Array.isArray(v)||v.length!==512||!v.every(Number.isFinite))){

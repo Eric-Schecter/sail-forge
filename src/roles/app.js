@@ -15,7 +15,7 @@ import {oarRequest} from '../design/rowing.js'
 import {author} from './author.js'
 import {architect,splitDesigns} from './architect.js'
 import {glmDesign} from './glm.js'
-import {cardName,matchBrief,buildMatch,designBrief} from './archetypes/main.js'
+import {cardName,matchBrief,buildMatch,designBrief,prepareDesign} from './archetypes/main.js'
 import {cardMould} from './archetypes/catalog.js'
 import {designWatch} from './progress-net.js'
 import {notebook,subject} from './notebook.js'
@@ -97,6 +97,16 @@ function showError(e){
 if(textOnly){
   // Remove the file input itself, including the sample and photo notebook.
   for(const el of $$('[data-image-input]'))el.remove()
+  // Overlap model loading with typing. Never make the shipyard wait for it.
+  // On metered connections wait for an explicit generation request.
+  if(!navigator.connection?.saveData){
+    const warm=()=>{if(navigator.onLine)prepareDesign().catch(()=>{})}
+    $('prompt').addEventListener('focus',warm,{once:true})
+    if(!document.hidden&&!/2g/.test(navigator.connection?.effectiveType)){
+      if(window.requestIdleCallback)window.requestIdleCallback(warm,{timeout:1500})
+      else setTimeout(warm,350)
+    }
+  }
 }else if(!live)$('prompt').placeholder='描述你想要的船，或添加参考图…'
 for(const el of $$('[data-i]'))el.innerHTML=icon(el.dataset.i)
 // Live keeps only the weight location as form state. Older workbench

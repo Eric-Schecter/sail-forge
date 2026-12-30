@@ -1,6 +1,7 @@
 import {cards,cardProgram} from './catalog.js'
 import {modelId,retriever,selection} from './search.js'
-import {predict} from '../mlp/predict.js'
+import {predict,prepareStyle} from '../mlp/predict.js'
+import {assetJSON} from './assets.js'
 import {planSeed} from '../loft-plan.js'
 import {normalize} from '../schema.js'
 
@@ -8,13 +9,14 @@ const names=new Map(cards.map(card=>[card.id,card.name]))
 export const cardName=id=>names.get(id)
 const finder=retriever(cards)
 let loading
-async function initialize(){
-  let index
-  try{
-    const res=await fetch(new URL('./index-vectors.json',location.href))
-    if(res.ok)index=await res.json()
-  }catch{/* The browser can rebuild the catalog from the same cards. */}
-  await finder.ready(index)
+function initialize(){
+  // Missing or out-of-date vectors can be rebuilt from the shipped cards.
+  return loading??=finder.ready(assetJSON('index-vectors.json').catch(()=>undefined))
+    .catch(e=>{loading=undefined;throw e})
+}
+
+export function prepareDesign(){
+  return Promise.all([initialize(),prepareStyle()])
 }
 
 // V4 extends the V3 structure and V2 free-design paths with a style head.
@@ -22,11 +24,9 @@ async function initialize(){
 // network, including briefs without any matching card.
 export async function designBrief({prompt,variation},seed,locks,current){
   const start=performance.now()
-  const cold=!loading
-  loading??=initialize().catch(e=>{loading=undefined;throw e})
-  try{await loading}
+  try{await prepareDesign()}
   catch(e){throw Error('本地文字模型加载失败，请检查网络后重试。',{cause:e})}
-  const loadMs=cold?performance.now()-start:0
+  const loadMs=performance.now()-start
   const prediction=await predict(prompt,planSeed(seed,variation),finder,4)
   const {version,inheritance,references,overrides,ms,art}=prediction
   const p={...prediction.plan,loftVersion:2,endVersion:2,deckVersion:2,rigVersion:2,
@@ -49,8 +49,7 @@ export async function designBrief({prompt,variation},seed,locks,current){
 export async function matchBrief(text){
   const start=performance.now()
   const cold=!loading
-  loading??=initialize().catch(e=>console.warn('本地向量模型不可用，改用船名和关键词',e))
-  await loading
+  try{await initialize()}catch(e){console.warn('本地向量模型不可用，改用船名和关键词',e)}
   const loadMs=cold?performance.now()-start:0
   const found=await finder.search(text)
   const choice=selection(found)

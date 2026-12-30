@@ -1,4 +1,5 @@
 import {axes,clip,normalize} from '../schema.js'
+import {assetJSON} from '../archetypes/assets.js'
 import {orders,emblemCodes,swatches} from '../orders.js'
 import {random} from '../../mesh.js'
 import {network} from './network.js'
@@ -14,12 +15,10 @@ import {setCount,setOars,setGuns,setOutfit,applyConstraints} from './retarget.js
 
 const loading=new Map()
 async function load(version){
-  const file=version===1?'./ship-mlp.json':'./ship-mlp-v'+version+'.json'
+  const file=version===1?'ship-mlp.json':'ship-mlp-v'+version+'.json'
   let model
   try{
-    const response=await fetch(new URL(file,location.href))
-    if(!response.ok)throw Error(file+' HTTP '+response.status)
-    model=await response.json()
+    model=await assetJSON(file)
   }catch(e){
     throw Error('船型设计模型加载失败，请检查网络后再次点击「生成」。',{cause:e})
   }
@@ -234,6 +233,9 @@ function getModel(version){
   if(!loading.has(version))loading.set(version,load(version).catch(error=>{loading.delete(version);throw error}))
   return loading.get(version)
 }
+
+// All designs use V4. Load V2 or V3 only after the brief chooses a path.
+export const prepareStyle=()=>getModel(4)
 
 export async function predict(text,seed,finder,version=3){
   if(!text?.trim())throw new Error('请描述你想要的船')

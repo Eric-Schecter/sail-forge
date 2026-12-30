@@ -10,6 +10,13 @@ import {transformWithEsbuild} from 'vite'
 const cli=process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)
 const download=cli&&process.argv.includes('--download')
 const packages=JSON.parse(readFileSync(new URL('../roles/browser-runtime.json',import.meta.url)))
+// BGE always uses the CPU WASM provider. Its loader and binary must be
+// extracted as a pair from the same verified archive. The separate Qwen
+// build still uses the Asyncify pair pinned in browser-runtime.json.
+const encoderWasm={
+  'dist/ort-wasm-simd-threaded.mjs':'c57ca56328877353a575e51bbca6f18450027d6c9bf2307a2cb2c41363b4de9f',
+  'dist/ort-wasm-simd-threaded.wasm':'06ba057753da3847e4c24f02d91ab133455b0817c69a44993a9a53a2146df9e3'
+}
 const model='Xenova/bge-small-zh-v1.5'
 const revision='75c43b069aac4d136ba6bc1122f995fedcfd2781'
 const endpoint=(process.env.HF_ENDPOINT||'https://huggingface.co').replace(/\/+$/,'')
@@ -72,7 +79,8 @@ for(const [name,pin] of Object.entries(packages)){
   const archive=basename(name)+'-'+pin.version+'.tgz'
   const bytes=cached(archive,'https://registry.npmjs.org/'+name+'/-/'+archive,pin.integrity)
   notices.push(name+' '+pin.version)
-  for(const [member,hash] of Object.entries(pin.files)){
+  const files=name==='onnxruntime-web'?encoderWasm:pin.files
+  for(const [member,hash] of Object.entries(files)){
     const file=execFileSync('tar',['-xzOf','-','package/'+member],{...options,input:bytes})
     assert.equal(sha256(file),hash,'Integrity mismatch for '+name+'/'+member)
     if(member==='LICENSE')notices.push(file.toString('utf8'))

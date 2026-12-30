@@ -31,8 +31,8 @@ const retrievalAssets=new Map([
   ['/ship-mlp-v3.json','application/json'],
   ['/ship-mlp-v4.json','application/json'],
   ['/runtime/transformers.min.js','text/javascript'],
-  ['/runtime/ort-wasm-simd-threaded.asyncify.mjs','text/javascript'],
-  ['/runtime/ort-wasm-simd-threaded.asyncify.wasm','application/wasm'],
+  ['/runtime/ort-wasm-simd-threaded.mjs','text/javascript'],
+  ['/runtime/ort-wasm-simd-threaded.wasm','application/wasm'],
   ...['config.json','tokenizer.json','tokenizer_config.json'].map(f=>['/models/Xenova/bge-small-zh-v1.5/'+f,'application/json']),
   ['/models/Xenova/bge-small-zh-v1.5/onnx/model_quantized.onnx','application/octet-stream'],
   ['/MODEL-NOTICES.txt','text/plain; charset=utf-8']
