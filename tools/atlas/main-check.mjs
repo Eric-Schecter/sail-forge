@@ -43,44 +43,56 @@ try{
     assert.equal(await page.locator('html[data-design-api]').count(),0)
     assert.equal(await cards.count(),0)
     await shot('empty')
-    // Exercise all attachment paths before the first build. A paste with
-    // a plain-text representation must still reach the normal text editor.
+    await page.focus('#prompt')
+    await page.keyboard.insertText(' ')
+    await page.waitForTimeout(100)
+    assert(!requests.some(path=>/vision|dinov2|bge-small|ship-mlp|index-vectors|ort-wasm/i.test(path)))
+    // Text-only sessions should make no DINOv2 or vision index request.
+    // Attaching a local photo must not send it to any endpoint.
     async function checkInput(){
-      for(const id of ['#briefMore','#ref','#photo','#drop','#sample'])assert(!await page.isVisible(id),id)
-      assert(!/参考图|图片/.test(await page.getAttribute('#prompt','placeholder')))
+      assert(await page.isVisible('#briefMore'))
+      for(const id of ['#ref','#photo','#drop','#sample'])assert(!await page.isVisible(id),id)
+      assert(!requests.some(path=>/vision|dinov2/i.test(path)))
       const typed='为船队护航'
-      await page.fill('#prompt','')
-      await page.focus('#prompt')
-      await page.keyboard.insertText(typed)
-      await page.keyboard.press('End')
-      const result=await page.locator('#prompt').evaluate(async prompt=>{
+      await page.fill('#prompt',typed)
+      const before=await page.locator('#dream').boundingBox()
+      assert(await page.locator('#prompt').evaluate(prompt=>{
         const clip=new DataTransfer()
-        const canvas=document.createElement('canvas')
-        canvas.width=32;canvas.height=24
-        const bytes=await new Promise(resolve=>canvas.toBlob(resolve))
-        clip.items.add(new File([bytes],'reference.png',{type:bytes.type}))
-        const emit=()=>prompt.dispatchEvent(new ClipboardEvent('paste',{clipboardData:clip,bubbles:true,cancelable:true}))
-        const imagePrevented=!emit()
-        const drop=prompt.dispatchEvent(new DragEvent('drop',{dataTransfer:clip,bubbles:true,cancelable:true}))
-        const photo=document.querySelector('#photo')
-        if(photo){
-          photo.files=clip.files
-          photo.dispatchEvent(new Event('change',{bubbles:true}))
-        }
         clip.setData('text/plain','保留文字')
-        const plain=emit()
-        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
-        return {plain,imagePrevented,dropPrevented:!drop,attached:!!window.shipQA.input}
-      })
-      assert.equal(result.plain,true)
-      assert.equal(result.imagePrevented,true)
-      assert.equal(result.attached,false)
-      assert.equal(result.dropPrevented,true)
-      assert.equal(await page.inputValue('#prompt'),typed)
-      assert.equal(await page.isVisible('#ref'),false)
-      assert.equal(await page.textContent('#message'),'')
+        return prompt.dispatchEvent(new ClipboardEvent('paste',{clipboardData:clip,bubbles:true,cancelable:true}))
+      }))
+      const bytes=readFileSync('references/galleon.png')
+      for(const method of ['upload','paste','drop']){
+        if(method==='upload'){
+          const picker=page.waitForEvent('filechooser')
+          await page.click('#briefMore')
+          await (await picker).setFiles({name:'reference.png',mimeType:'image/png',buffer:bytes})
+        }else{
+          assert(await page.locator('#prompt').evaluate((prompt,{method,base64})=>{
+            const clip=new DataTransfer()
+            const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0))
+            clip.items.add(new File([bytes],'reference.png',{type:'image/png'}))
+            const event={bubbles:true,cancelable:true}
+            return !prompt.dispatchEvent(method==='paste'
+              ?new ClipboardEvent(method,{...event,clipboardData:clip})
+              :new DragEvent(method,{...event,dataTransfer:clip}))
+          },{method,base64:bytes.toString('base64')}))
+        }
+        await page.waitForSelector('#recognition[data-state=ready]')
+        assert(await page.isVisible('#overlay'))
+        assert(!await page.isVisible('#prompt'))
+        assert.equal((await page.locator('#dream').boundingBox()).height,before.height)
+        if(method==='upload')await shot('photo')
+        await page.click('#remove')
+        assert.equal(await page.inputValue('#prompt'),typed)
+        assert(await page.isVisible('#prompt'))
+        assert(!await page.isVisible('#ref'))
+        assert.equal(await page.textContent('#message'),'')
+      }
+      for(const file of ['vision-index.json','vision-style.json','vision-contour.json'])
+        assert.equal(requests.filter(r=>r.endsWith('/'+file)).length,1,file+' load count')
+      assert(!requests.some(path=>/\/vision-(mlp|rig|unified)\.json$/.test(path)),'obsolete image classifier requested')
     }
-    await checkInput()
     async function generate(q,id,count){
       await page.fill('#prompt',q)
       await page.click('#go')
@@ -128,6 +140,8 @@ try{
     assert(notes.put(subject(brief),{valid:true,masts:[{}]},{visual:true,answer:'旧照片为单桅'}))
     await page.evaluate(rows=>rows.forEach(([k,v])=>localStorage.setItem(k,v)),[...fixture])
     const named=await generate(brief,firstId,1)
+    assert(requests.some(path=>path.includes('bge-small')))
+    assert(!requests.some(path=>/vision|dinov2/i.test(path)))
     const first=named.plan
     assert.equal(named.inheritance.base,firstCard.name)
     assert.equal(first.rig.masts.length,expanded?firstCard.baseline.rig.masts.length:3)
@@ -175,6 +189,7 @@ try{
     for(const [key,value] of fixture)assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),value)
     assert((await cards.nth(2).getAttribute('aria-label')).includes(firstCard.name))
     await shot('restored')
+    await checkInput()
     assert.deepEqual(errors,[])
     assert.deepEqual(blocked,[])
     writeFileSync(out+'/results.json',JSON.stringify({results,animationNames,requests,blocked,errors},null,2))

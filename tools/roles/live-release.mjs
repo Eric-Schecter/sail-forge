@@ -5,6 +5,15 @@ import assert from 'node:assert/strict'
 import {zipSync,unzipSync} from 'three/addons/libs/fflate.module.js'
 
 const pages=process.argv.includes('--pages')
+// The public build uses the validated contour model. Explicit variants
+// keep their own output paths for comparisons with older checkpoints.
+const production=pages&&!['--unified','--style','--calibrated','--contour'].some(flag=>process.argv.includes(flag))
+const unified=process.argv.includes('--unified')
+const style=production||process.argv.includes('--style')
+const calibrated=production||process.argv.includes('--calibrated')
+const contour=production||process.argv.includes('--contour')
+assert(!contour||calibrated,'Use --contour with --calibrated')
+assert(!calibrated||pages&&style&&!unified,'Use --calibrated with --pages --style')
 const cloud=pages||process.argv.includes('--cloudflare')
 const glm=cloud||process.argv.includes('--glm')
 process.env.PELAGOS_STAGE=pages?'pages':glm?'glm':'nova'
@@ -26,9 +35,10 @@ function page(text){
 // Check every existing path against the same manifest used for writing.
 // Reject stale files and links before overwriting any part of a previous build.
 function writePages(entries){
-  const output='dist/pages'
-  // Migrate an existing generated directory only if the obsolete pair
-  // matches the previous pinned release byte-for-byte.
+  const output=production?'dist/pages':contour?'research/vision/contour/after':calibrated?'research/vision/calibrated/after':
+    style?'research/vision/style/after':'research/vision/unified/after'
+  // Retire previous outputs only when they match the pinned runtime
+  // or the original V1 models byte-for-byte.
   const previous=JSON.parse(readFileSync('tools/roles/browser-runtime.json','utf8'))['onnxruntime-web'].files
   const obsolete=[]
   function inspect(prefix){
@@ -36,8 +46,10 @@ function writePages(entries){
       const path=prefix+item.name
       if(item.isDirectory()&&[...entries.keys()].some(file=>file.startsWith(path+'/'))){
         inspect(path+'/')
-      }else if(item.isFile()&&prefix==='runtime/'&&!entries.has(path)&&
-        previous['dist/'+item.name]===hash(readFileSync(join(output,path)))){
+      }else if(item.isFile()&&!entries.has(path)&&(
+        prefix==='runtime/'&&previous['dist/'+item.name]===hash(readFileSync(join(output,path)))||
+        production&&['vision-mlp.json','vision-rig.json'].includes(path)&&
+          hash(readFileSync('models/'+path))===hash(readFileSync(join(output,path))))){
         obsolete.push(join(output,path))
       }else{
         assert(item.isFile()&&entries.has(path),'Unexpected entry in Pages output: '+path)
@@ -54,8 +66,8 @@ function writePages(entries){
     writeFileSync(path,data)
   }
 }
-// Reuse the lightweight UI shell for Pages. Its text-only mode has no
-// design endpoint and loads only static assets from the deployment path.
+// Keep the original text-only flag to disable remote design endpoints.
+// Both inference paths on Pages use same-origin static assets.
 if(glm){
   const html=page(basePage).toString()
     .replace(' data-live>',' data-live data-glm>')
@@ -66,13 +78,17 @@ if(glm){
   assert(!/ZHIPU_API_KEY|PREVIEW_TOKEN|id="pelagos-runtime"/.test(html))
   const name=cloud?'Cloudflare':'GLM'
   if(pages){
-    const site=html.replace(' data-glm>',' data-glm data-retrieval data-text-only>')
+    const site=html.replace(' data-glm>',(contour?' data-contour':'')+(calibrated?' data-calibrated':'')+' data-glm data-retrieval data-text-only>')
+    assert.equal(/<html\b[^>]*\sdata-calibrated[\s>]/.test(site),calibrated)
+    assert.equal(/<html\b[^>]*\sdata-contour[\s>]/.test(site),contour)
     assert(site.includes('data-glm data-retrieval data-text-only>')&&!site.includes('id="legacyInference"'))
     assert(!site.includes('data-design-api='))
     const {shipModels}=await import('../atlas/models.mjs')
     const entries=shipModels({pages:true})
     const {entries:assets}=await import('../atlas/assets.mjs')
     for(const [file,data] of assets)entries.set(file,data)
+    const {addVision}=await import('../vision/assets.mjs')
+    addVision(entries,{unified,style,contour})
     const localIndex='dist/atlas/index-vectors.json'
     const vectors=existsSync(localIndex)?localIndex:'models/index-vectors.json'
     // An absent or stale vector cache can be rebuilt by the local encoder.

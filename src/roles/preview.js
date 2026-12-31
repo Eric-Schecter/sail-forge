@@ -22,10 +22,10 @@ function anchorZoom(orbit){
   },{capture:true})
 }
 function followShip(sea,shot,lag){
-  // Let the ship pull ahead briefly, then match its speed. Only move the
-  // render camera. OrbitControls, editing and the stored model stay local.
+  // The ship is the render origin. Keep the short acceleration lead,
+  // without adding the voyage distance to the view matrix.
   const lead=lag>0?lag*Math.tanh(sea.pace/lag):0
-  shot.position.x+=sea.distance-lead
+  shot.position.x-=lead
 }
 function eachVertex(root,visit,include){
   root.updateMatrixWorld(true)

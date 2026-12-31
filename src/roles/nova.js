@@ -17,6 +17,7 @@ import {oceanTrial} from './ocean.js'
 import {hullWater} from './contact.js'
 import {novaGeometry} from './nova-geometry.js'
 import presentation from './present.wgsl?raw'
+import {writeWaterPhase} from './propulsion.js'
 import {spatialPass} from './spatial-pass.js'
 import {partPicker} from './part-pick.js'
 import {buildLight} from './live-light.js'
@@ -283,7 +284,8 @@ export async function novaDevice(){
     // Base presentation plus the two long banks of a covered rowing deck.
     const nightOffset=64+56*4
     const tintOffset=nightOffset+4+9*4
-    const globals=device.createBuffer({size:(tintOffset+4)*4,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})
+    const phaseOffset=tintOffset+4
+    const globals=device.createBuffer({size:(phaseOffset+16)*4,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})
     let post,postBind
     let ms,depth,color,dry,bind,active,mask,width,height,revision=0
     let picker,presented
@@ -355,7 +357,8 @@ export async function novaDevice(){
       }
       const shadow=floor&&jobs[0].ship.shadow
       if(label==='preview'&&jobs[0].focus?.length&&!light)light=await buildLight(device,format)
-      const opaque=sea?await trial.prepare({ms,depth,color,camera:jobs[0].cam,model:jobs[0].ship.model,environment}):null
+      const opaque=sea?await trial.prepare({ms,depth,color,camera:jobs[0].cam,model:jobs[0].ship.model,
+        environment,originX:motion.originX}):null
       if(revision!==ticket)return false
       if(sea){
         contact??=hullWater(device,modelPipeline)
@@ -420,6 +423,7 @@ export async function novaDevice(){
         uniforms[62]=sea.wake??0
         uniforms[63]=sea.pace??0
         uniforms[tintOffset+1]=sea.plan.keelOffset??0
+        writeWaterPhase(uniforms,phaseOffset,sea)
         if(motion.night){
           uniforms.set([1,...motion.lights[0].direction],nightOffset)
           if(motion.lamps)uniforms.set(motion.lamps,nightOffset+4)

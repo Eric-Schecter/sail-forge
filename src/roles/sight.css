@@ -155,8 +155,8 @@ body.clean #sightNodes,body:not(.sight) #sightNodes{display:none}
 }
 
 /* Keep the normal creation surface independent of the inspection toolbar. */
-html[data-text-only] [data-image-input]{display:none!important}
-html[data-text-only] body.compact #dream{grid-template-columns:minmax(0,1fr) auto;padding-left:18px}
+html[data-text-only]:not([data-local-vision]) [data-image-input]{display:none!important}
+html[data-text-only]:not([data-local-vision]) body.compact #dream{grid-template-columns:minmax(0,1fr) auto;padding-left:18px}
 html[data-text-only] #prompt{min-width:0}
 #briefMore,#briefFinish,.sight #studyPanel #sightPlayer #briefFinish{display:none}
 body.compact #dream{
@@ -213,6 +213,28 @@ body.compact #dream:has(#prompt:focus){
 .compact #briefMore svg{width:22px;height:22px}
 .compact #briefMore:hover{background:#efd0a11f;color:var(--glow)}
 .compact #dream:has(#drop.drag){border:1px dashed var(--glow)}
+
+/* Reference mode occupies exactly the text row, even on a narrow screen. */
+html[data-local-vision] #dream .entry #ref{
+  flex:1;flex-wrap:nowrap;min-width:0;padding:0;margin:0;gap:8px;border:0
+}
+html[data-local-vision] #ref:not([hidden])~:is(#prompt,#clear){display:none}
+html[data-local-vision] #dream:has(#ref:not([hidden])):has(#message:empty){border-radius:28px}
+html[data-local-vision] #recognition{
+  flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px
+}
+html[data-local-vision] #recognition:is([data-state=loading],[data-state=error]){color:var(--glow)}
+html[data-local-vision] #enlarge{overflow:hidden;flex:none;background:#061927}
+html[data-local-vision] #overlay{width:52px;height:34px;object-fit:contain}
+html[data-local-vision] #remove{flex:none;min-width:32px;height:36px;padding:4px}
+@media(max-width:430px){
+  html[data-local-vision] #dream .entry #ref{gap:3px}
+  html[data-local-vision] #overlay{width:38px;height:30px}
+  html[data-local-vision] #recognition{font-size:12px}
+}
+@media(max-width:370px){
+  html[data-local-vision] #recognition{white-space:normal;line-height:16px;word-break:keep-all;text-wrap:balance}
+}
 
 /* The dial floats over the empty slip. Once a ship is being built, the
    readout sits in the margin without resizing the camera's clear area. */

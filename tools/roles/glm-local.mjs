@@ -23,10 +23,19 @@ export function overloadDelay(attempt,retryAfter,now=Date.now()){
 const review=/^\/compare\/((?:first\/)?(?:index\.html|compare\.png|(?:qwen|glm)\/(?:royal|ottoman)(?:\.glb|-(?:front|side|back|quarter|sea)\.png)))$/
 const media={html:'text/html; charset=utf-8',png:'image/png',glb:'model/gltf-binary'}
 const fail=(res,status,error)=>res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify({error}))
-// The text-only preview is static. Do not expose the workspace, model
+// The retrieval preview is static. Do not expose the workspace, model
 // training data or the local API bridge on this origin.
 const retrievalAssets=new Map([
   ['/index-vectors.json','application/json'],
+  ['/vision-index.json','application/json'],
+  ['/vision-mlp.json','application/json'],
+  ['/vision-rig.json','application/json'],
+  ['/vision-unified.json','application/json'],
+  ['/vision-style.json','application/json'],
+  ['/vision-contour.json','application/json'],
+  ['/runtime/vision-worker.mjs','text/javascript'],
+  ['/runtime/ort.wasm.min.mjs','text/javascript'],
+  ['/models/Xenova/dinov2-small/onnx/model_quantized.onnx','application/octet-stream'],
   ['/ship-mlp-v2.json','application/json'],
   ['/ship-mlp-v3.json','application/json'],
   ['/ship-mlp-v4.json','application/json'],
@@ -37,12 +46,19 @@ const retrievalAssets=new Map([
   ['/models/Xenova/bge-small-zh-v1.5/onnx/model_quantized.onnx','application/octet-stream'],
   ['/MODEL-NOTICES.txt','text/plain; charset=utf-8']
 ])
-export async function serveGLM({port=0,transport=fetch,readKey=localZhipuKey,onProposal,retrieval=false}={}){
+export async function serveGLM({port=0,transport=fetch,readKey=localZhipuKey,onProposal,retrieval=false,unified=false,style=false,calibrated=false,contour=false}={}){
   let origin,active=false
-  const site=new URL('../../dist/pages/',import.meta.url)
+  if(contour&&!calibrated)throw Error('Use --contour with --calibrated')
+  if(calibrated&&(!retrieval||!style||unified))throw Error('Use --calibrated with --retrieval --style')
+  const site=new URL(contour?'../../research/vision/contour/after/':calibrated?'../../research/vision/calibrated/after/':style?'../../research/vision/style/after/':
+    unified?'../../research/vision/unified/after/':'../../dist/pages/',import.meta.url)
   const page=retrieval?readFileSync(new URL('index.html',site),'utf8'):
     readFileSync(new URL('../../release/SailForge-GLM.html',import.meta.url))
-  if(retrieval&&!page.includes('data-retrieval data-text-only>'))throw Error('Run npm run build:pages before starting the text-only preview.')
+  if(retrieval&&!page.includes('data-retrieval data-text-only>'))throw Error('Run npm run build:pages before starting the retrieval preview.')
+  const production=retrieval&&!style&&!unified
+  if(retrieval&&(/<html\b[^>]*\sdata-calibrated[\s>]/.test(page)!==(production||calibrated)||
+    /<html\b[^>]*\sdata-contour[\s>]/.test(page)!==(production||contour)))
+    throw Error('Wrong preview build for this origin. Rebuild the matching site.')
   const server=createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store')
     res.setHeader('Cross-Origin-Resource-Policy','same-origin')
@@ -135,7 +151,12 @@ export async function serveGLM({port=0,transport=fetch,readKey=localZhipuKey,onP
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const retrieval=process.argv.includes('--retrieval')
-  const {origin,close}=await serveGLM({port:retrieval?Number(process.env.PORT||5199):54946,retrieval}).catch(e=>{
+  const unified=retrieval&&process.argv.includes('--unified')
+  const style=retrieval&&process.argv.includes('--style')
+  const calibrated=process.argv.includes('--calibrated')
+  const contour=process.argv.includes('--contour')
+  const port=retrieval?Number(process.env.PORT||(contour?5230:calibrated?5229:style?5228:unified?5227:5199)):54946
+  const {origin,close}=await serveGLM({port,retrieval,unified,style,calibrated,contour}).catch(e=>{
     if(!retrieval&&e.code==='EADDRINUSE')return serveGLM()
     throw e
   })

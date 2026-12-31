@@ -30,11 +30,31 @@ export const novaNotices=[
   'Includes Nova ModelView, directional and local-light forward PBR, OceanPass, OceanWaves and precompiled WGSL and WebGL 2 GLSL.',
   ...['AgX-LICENSE.txt','FXAA-NOTICE.txt','SMAA-LICENSE.txt'].map(f=>read('licenses/'+f)),
 ].join('\n\n')
+// Nova 0.11.5 uses the camera position both for local projection and for
+// the travelling surface. Add a separate CPU-only sampling origin to the
+// shared frame builder. Keep shadows, mirrors and contacts in local space.
+// Fail on an SDK layout change instead of silently losing a phase offset.
+function passageSurface(source){
+  function replaceOnce(from,to){
+    if(source.split(from).length!==2)throw Error('Check Nova ocean origin integration: '+from)
+    source=source.replace(from,to)
+  }
+  replaceOnce('const u = ((wx * c.position[0]',`const originX = frame.originX ?? 0
+    const waterX = c.position[0] + originX
+    const u = ((wx * waterX`)
+  replaceOnce('wz * c.position[0]', 'wz * waterX')
+  replaceOnce('translateOceanWaves(waves, c.position[0],', 'translateOceanWaves(waves, waterX,')
+  replaceOnce('this.sampleOcean(world[12],', 'this.sampleOcean(world[12] + originX,')
+  return source
+}
 export function novaModules(){
   const root=normalizePath(join(sdk,'src'))+'/'
   return {
     name:'pelagos-nova-modules',
     enforce:'pre',
+    transform(source,id){
+      if(normalizePath(id)===root+'OceanSurface.js')return passageSurface(source)
+    },
     resolveId(id){
       if(id==='nova-wgsl')return '\0nova-wgsl'
       if(id==='nova-glsl')return '\0nova-glsl'

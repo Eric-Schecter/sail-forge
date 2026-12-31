@@ -1,8 +1,12 @@
 # SailForge
 
-Describe a historical sailing ship in words, refine it in 3D, and export an animated GLB. Ship design runs in your browser.
+Design a historical sailing ship from a text prompt or a reference image, refine it in 3D, and export an animated GLB.
 
 **[Open SailForge](https://eric-schecter.github.io/sail-forge/)**
+
+### Start from an image
+
+Click **+** or drop a reference image into the prompt box. SailForge estimates the hull shape, mast count, and sail types in your browser. Your image stays on your device.
 
 ### Build La Réale
 

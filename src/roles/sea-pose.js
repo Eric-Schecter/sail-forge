@@ -19,8 +19,8 @@ export function probes(plan){
 }
 export function follow(ocean,stations,gain,distance){
   const {rows,xx,zz,total,points}=stations
-  // Sample at the advancing waterline, keeping the pitch/roll lever arms
-  // relative to the hull. The oars inherit this translation via world.
+  // Sample the advancing waterline in double precision. The pose only
+  // carries local heave and rotation into the model and camera passes.
   for(let i=0;i<rows.length;i++)points[i][0]=distance+rows[i].x
   const samples=ocean.sampleOceanBatch(points)
   let pitch=0,roll=0,heave=0
@@ -34,6 +34,6 @@ export function follow(ocean,stations,gain,distance){
   const forward=new Vector3(1,pitch,0).normalize()
   const up=new Vector3(-pitch,1,-roll).normalize()
   const side=new Vector3().crossVectors(forward,up)
-  const world=new Matrix4().makeBasis(forward,up,side).setPosition(distance,heave,0)
+  const world=new Matrix4().makeBasis(forward,up,side).setPosition(0,heave,0)
   return {world,heave,pitch:Math.atan(pitch),roll:Math.atan(roll)}
 }

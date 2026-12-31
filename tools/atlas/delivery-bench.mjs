@@ -3,7 +3,7 @@
 // so that the new-page run measures the app's own persistent cache.
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:fs'
+import {existsSync,mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import {createServer} from 'node:http'
 import {extname,join} from 'node:path'
 import {gzipSync} from 'node:zlib'
@@ -16,11 +16,14 @@ const config={prompt:'皇家加莱幽灵船，钢铁装甲',seed:311,thinkMs:300
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript',
   '.wasm':'application/wasm','.onnx':'application/octet-stream','.json':'application/json'}
 const assets=new Map()
-for(const folder of ['','runtime','models/Xenova/bge-small-zh-v1.5','models/Xenova/bge-small-zh-v1.5/onnx']){
+const folders=['','runtime','models/Xenova/bge-small-zh-v1.5','models/Xenova/bge-small-zh-v1.5/onnx']
+const vision='models/Xenova/dinov2-small/onnx'
+if(existsSync(join(dir,vision)))folders.push(vision)
+for(const folder of folders){
   for(const item of readdirSync(join(dir,folder),{withFileTypes:true})){
     const file=(folder?folder+'/':'')+item.name,type=mime[extname(file)]
     if(!item.isFile()||!type)continue
-    if(!folder&&!/^(index\.html|index-vectors\.json|ship-mlp-v[234]\.json)$/.test(file))continue
+    if(!folder&&!/^(index\.html|index-vectors\.json|ship-mlp-v[234]\.json|vision-(index|mlp|rig|style|contour)\.json)$/.test(file))continue
     assets.set(file,{type,body:gzipSync(readFileSync(join(dir,file)),{level:6})})
   }
 }
@@ -103,6 +106,8 @@ async function measure(ctx,run,pass){
   await page.close()
   assert.deepEqual(errors,[])
   const files=requests.slice(start)
+  assert.deepEqual(files.filter(({name})=>name.startsWith(vision+'/')||name.includes('vision-')||
+    name==='runtime/ort.wasm.min.mjs'),[],'Text-only generation downloaded image assets')
   const bytes=files.reduce((n,f)=>n+f.bytes,0)
   const sample={run,pass,bytes,...stats,planHash}
   if(report.samples.length)assert.equal(planHash,report.samples[0].planHash)

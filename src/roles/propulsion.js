@@ -8,6 +8,23 @@ export function resetPassage(sea,at=sea.time){
   sea.stow=undefined
 }
 
+// Add the ship's eastward travel to the water textures, never the model
+// matrix. Fold each layer after scaling so non-integer frequencies stay
+// continuous when the noise lattice wraps (see noise in present.wgsl).
+export function writeWaterPhase(out,offset,{time,distance=0,plan}){
+  const beam=plan.beam-2*(plan.keelOffset??0)
+  const flow=distance/Math.max(.4,Math.min(1.25,beam*.088))
+  const phase=x=>x-1024*Math.floor(x/1024+.5)
+  const put=(x,z)=>{out[offset++]=phase(x);out[offset++]=phase(z)}
+  put(.67*flow-.48*time,-.28*time)
+  put(1.15*flow+.23*time,-.88*time)
+  put(2.48*flow-1.1*time,-.46*time)
+  put(11*flow-1.72*time,-.95*time)
+  put(.91*distance-.37*time,.41*time)
+  put(.97*(distance-.39*time),2.82*.26*time)
+  put(2.1*(distance-.39*time),6.73*.26*time)
+}
+
 // A preview model for a fixed heading. Longer hulls have a higher speed
 // ceiling, and stronger winds give diminishing returns as we approach it.
 // Use the running gear's actual travel, including mid-hoist reversals.
@@ -40,7 +57,9 @@ export function advancePassage(sea,{length,rigged,pairs=0},wind,stow){
     const dx=target*h-inertia*dv
     sea.speed+=dv
     sea.distance+=dx
-    sea.wake+=dx
+    // Only the CPU ocean sampler needs total distance. Both backends
+    // consume at most a ship and a half of freshly disturbed water.
+    sea.wake=Math.min(sea.wake+dx,1.5*length)
     // One second of smoothing for camera lag and the trailing foam.
     // The bow, oars and waterline still use the instantaneous motion.
     sea.pace+=(dx/h-sea.pace)*track

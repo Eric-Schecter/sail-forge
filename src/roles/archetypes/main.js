@@ -29,7 +29,15 @@ export async function designBrief({prompt,variation},seed,locks,current){
   const loadMs=performance.now()-start
   const prediction=await predict(prompt,planSeed(seed,variation),finder,4)
   const {version,inheritance,references,overrides,ms,art}=prediction
-  const p={...prediction.plan,loftVersion:2,endVersion:2,deckVersion:2,rigVersion:2,
+  const plan=finishDesign(prediction.plan,locks,current)
+  const anchor=inheritance.active&&references.find(r=>r.name===inheritance.base)
+  const retrieval=anchor?{id:anchor.id,match:anchor.kind}:undefined
+  const network=inheritance.active?'MLP V4 · 母版改造':'MLP V4 · 自由设计'
+  return {version,model:'MLP V4',network,plan,references,inheritance,overrides,retrieval,art,ms,loadMs}
+}
+
+export function finishDesign(input,locks,current){
+  const p={...input,loftVersion:2,endVersion:2,deckVersion:2,rigVersion:2,
     ornamentVersion:2,materialVersion:2}
   if(locks.size||locks.hull){p.length=current.length;p.beam=current.beam}
   if(locks.hull){
@@ -40,10 +48,7 @@ export async function designBrief({prompt,variation},seed,locks,current){
     const plating=locks.hull?current.finish:p.finish
     p.finish={...(locks.paint?current.finish:p.finish),coverage:plating?.coverage,thickness:plating?.thickness}
   }
-  const anchor=inheritance.active&&references.find(r=>r.name===inheritance.base)
-  const retrieval=anchor?{id:anchor.id,match:anchor.kind}:undefined
-  const network=inheritance.active?'MLP V4 · 母版改造':'MLP V4 · 自由设计'
-  return {version,model:'MLP V4',network,plan:normalize(p),references,inheritance,overrides,retrieval,art,ms,loadMs}
+  return normalize(p)
 }
 
 export async function matchBrief(text){

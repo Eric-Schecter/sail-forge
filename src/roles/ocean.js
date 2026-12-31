@@ -65,6 +65,18 @@ const copyDepth=`
 
 export function seaSampler(ocean,stats){
   let state,stations,profile
+  // The blade solver owns its local coordinates. Translate a scratch
+  // batch once for Nova's CPU queries, leaving the foam contacts local.
+  const blades=[]
+  function sampleBlades(points,originX){
+    for(let i=0;i<points.length;i++){
+      const p=blades[i]??=[0,0]
+      p[0]=originX+points[i][0]
+      p[1]=points[i][1]
+    }
+    blades.length=points.length
+    return ocean.sampleOceanBatch(blades)
+  }
   function sample(frame){
     const p=weatherFor(frame.weather)
     if(state?.plan!==frame.plan||profile!==p||state?.quality!==frame.quality){
@@ -84,7 +96,7 @@ export function seaSampler(ocean,stats){
     stats.motion={weather:frame.weather,time:frame.time,distance,speed,heave,pitch,roll,trim,quality:frame.quality,
       wind:p.water.windSpeed,stow:frame.stow,wake:frame.wake,pairs:frame.plan.pairs||0,rigged:!!frame.plan.rigged}
     return {world,gain,night:p===weather.night,plan:frame.plan,lights:p.lights,exposure:p.exposure,wind:p.water.windSpeed,height:state.height,
-      time:frame.time,direction:p.water.windDirection,surface:points=>ocean.sampleOceanBatch(points)}
+      time:frame.time,originX:distance,direction:p.water.windDirection,surface:points=>sampleBlades(points,distance)}
   }
   sample.reset=()=>{state=stations=profile=null}
   sample.points=()=>stations.points
@@ -107,7 +119,7 @@ export function oceanTrial(device,stats){
     stats.atSea=false
   }
   const sample=seaSampler(ocean,stats)
-  async function prepare({ms,depth,color,camera,model,environment}){
+  async function prepare({ms,depth,color,camera,model,environment,originX}){
     resolve=await pipeline
     if(depthTexture!==depth){
       snapshot?.destroy()
@@ -117,7 +129,7 @@ export function oceanTrial(device,stats){
       depthTexture=depth
     }
     if(stats.motion.weather==='night')camera={...camera,exposure:.115}
-    await ocean.prepare({color:ms,depth,depthSource:snapshot,resolveTarget:color,camera,model,environment,
+    await ocean.prepare({color:ms,depth,depthSource:snapshot,resolveTarget:color,camera,model,environment,originX,
       hdr:true,sky:true,light:{...weatherFor(stats.motion.weather).lights[0],castShadow:true},shadows:{softness:1.15}})
     return snapshot
   }

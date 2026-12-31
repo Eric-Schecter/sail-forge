@@ -2,6 +2,7 @@ import {CanvasTexture,SRGBColorSpace} from 'three'
 import {dyedCloth} from '../design/canvas.js'
 import {royalArms} from './heraldry.js'
 import {crescent} from './crescent.js'
+import {random} from '../mesh.js'
 
 const tau=2*Math.PI
 const paper=()=>{
@@ -210,6 +211,25 @@ export function dress(m,p,mainForm,glow=0){
   const edge=tone(p.sail)>133?dark:bright
   const color=p.sail
   base.fillStyle=color;base.fillRect(0,0,768,768)
+  // Sparse highlights are woven into the texture. Only the measured density
+  // is saved, so a re-export or edit needs no pixels from the original image.
+  if(p.flecks){
+    const roll=random(317)
+    base.save()
+    for(let i=0;i<3*p.flecks;i++){
+      const x=36+696*roll(),y=42+628*roll(),r=2+6*roll()**3
+      base.fillStyle=roll()<.3?p.gilt:'#f4f7ff'
+      base.globalAlpha=.55+.45*roll()
+      base.beginPath()
+      base.ellipse(x,y,r,r,0,0,tau)
+      base.fill()
+      if(r>6){
+        base.fillRect(x-1.4,y-2*r,2.8,4*r)
+        base.fillRect(x-2*r,y-1.4,4*r,2.8)
+      }
+    }
+    base.restore()
+  }
   if((p.emblem===8||p.emblem===9)&&mainForm==='lateen'){
     // Bias-cut hems parallel to the long yard and the scalloped foot.
     for(const [delta,stroke,weight] of [[7,'#5f361b',9],[16,p.gilt,5],[22,'#8c521f',2]]){

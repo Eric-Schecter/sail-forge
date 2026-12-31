@@ -16,6 +16,7 @@ struct Presentation {
   lamps: array<vec4f,9>,
   ghostTint: f32,
   keelOffset: f32,
+  waterPhase: array<vec4f,4>,
 }
 @group(0) @binding(0) var hdr: texture_2d<f32>;
 @group(0) @binding(1) var<uniform> scene: Presentation;
@@ -57,7 +58,11 @@ fn noise(p:vec2f)->f32{
   let a=floor(p);
   let f=fract(p);
   let t=f*f*(3.-2.*f);
-  return mix(mix(hash2(a),hash2(a+vec2f(1,0)),t.x),mix(hash2(a+vec2f(0,1)),hash2(a+vec2f(1,1)),t.x),t.y);
+  // Wrap each lattice corner before hashing, including the far side
+  // of a cell crossing the 1024-unit seam used by writeWaterPhase.
+  let corners=vec4f(a,a+1.);
+  let q=corners-1024.*floor(corners/1024.+.5);
+  return mix(mix(hash2(q.xy),hash2(q.zy),t.x),mix(hash2(q.xw),hash2(q.zw),t.x),t.y);
 }
 // Ship-local contact and a rippled reflection. The independent Nova pass
 // already handles the sky, sun, crests and shadowing of the water itself.
@@ -68,7 +73,6 @@ fn nearShip(world:vec3f,dir:vec3f,ndc:vec2f,depth:f32,sea:vec3f)->vec3f{
   let beam=scene.ship.y-2.*scene.keelOffset;
   let p=(scene.worldToHull*vec4f(world,1.)).xyz;
   if(length(p.xz)>len*2.1){return sea;}
-  let time=scene.ship.z;
   let wind=clamp(scene.ship.w*.05,0.,1.);
   let lookup=p.xy/vec2f(len,scene.ship.y*2.)+.5;
   let breadth=textureSampleLevel(halfBreadth,bilinear,lookup,0.).r*scene.ship.y*.5;
@@ -77,9 +81,9 @@ fn nearShip(world:vec3f,dir:vec3f,ndc:vec2f,depth:f32,sea:vec3f)->vec3f{
   let scale=clamp(beam*.088,.4,1.25);
   let local=gap/scale;
   let flow=world.xz/scale;
-  let f1=noise(flow*vec2f(.67,1.42)-time*vec2f(.48,.28));
-  let f2=noise(flow*vec2f(1.15,3.7)-time*vec2f(-.23,.88));
-  let f3=noise(flow*vec2f(2.48,8.2)-time*vec2f(1.1,.46));
+  let f1=noise(flow*vec2f(.67,1.42)+scene.waterPhase[0].xy);
+  let f2=noise(flow*vec2f(1.15,3.7)+scene.waterPhase[0].zw);
+  let f3=noise(flow*vec2f(2.48,8.2)+scene.waterPhase[1].xy);
   let ripples=vec2f(f1-.5,(f1-.5)*.38+(f2-.5)*.66+(f3-.5)*.32);
   let width=clamp(local*.12,.03,1.);
   let amplitude=(.027+wind*.124)*width;
@@ -117,7 +121,7 @@ fn nearShip(world:vec3f,dir:vec3f,ndc:vec2f,depth:f32,sea:vec3f)->vec3f{
       wash=max(wash,stroke.w*(1.-smoothstep(.14,.94,r)+.46*curl));
     }
     if(wash>.001){
-      let flecks=noise(flow*11.-time*vec2f(1.72,.95));
+      let flecks=noise(flow*11.+scene.waterPhase[1].zw);
       let spray=mix(vec3f(.25,.59,.65),vec3f(.89,.98,1.),smoothstep(.33,.78,flecks));
       surface=mix(gloss,spray,clamp(wash*(.13+.82*flecks)*(.97-.55*wind),0.,.86));
     }

@@ -215,7 +215,7 @@ export function novaGL(){
           seaPass??=createWebGL2OceanPass(gl,water)
           finish??=finishSea(gl)
           const skyCamera=motion.night?{...camera,exposure:.115}:camera
-          seaPass.draw(ocean,{width,height,viewport:{x:0,y:0,width,height},camera:skyCamera,light,clear,
+          seaPass.draw(ocean,{width,height,viewport:{x:0,y:0,width,height},camera:skyCamera,light,clear,originX:motion.originX,
             hdr:true,sampleCount:4,composite:targets=>{
               finish.draw(targets,job.camera,motion,night)
               stats.samples=targets.sampleCount

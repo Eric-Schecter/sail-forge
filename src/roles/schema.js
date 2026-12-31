@@ -69,6 +69,8 @@ export function normalize(raw){
   if(plan.rig.sweep)plan.rig.tack=raw.rig?.tack===1?1:-1
   if(plan.deck.relief&&raw.deck?.coronet===1)plan.deck.coronet=1
   plan.paint.border=[0,1,2,3].includes(raw.paint?.border)?raw.paint.border:0
+  if(Number.isFinite(raw.paint?.flecks)&&raw.paint.flecks>=1)
+    plan.paint.flecks=Math.min(100,Math.round(raw.paint.flecks))
   if(plan.paint.border===3&&/^#[a-f0-9]{6}$/i.test(raw.paint?.stripe))plan.paint.stripe=raw.paint.stripe
   for(const k of ['walk','crest','wings']){
     if(Number.isFinite(raw.deck?.[k]))plan.deck[k]=Math.round(Math.min(100,Math.max(0,raw.deck[k])))

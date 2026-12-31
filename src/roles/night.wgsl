@@ -34,7 +34,7 @@ fn moonSea(sea:vec3f,p:vec3f,ray:vec3f)->vec3f{
   let moon=normalize(scene.night.yzw);
   let line=abs(ray.x*moon.z-ray.z*moon.x);
   let alignment=max(0.,dot(ray.xz,moon.xz));
-  let wave=noise(p.xz*vec2f(.91,3.4)+scene.ship.z*vec2f(-.37,.41));
+  let wave=noise(p.xz*vec2f(.91,3.4)+scene.waterPhase[2].xy);
   // Blend fine, world-locked glints into a distant silver path before
   // their wavelength drops below a pixel at the horizon.
   let detail=smoothstep(.016,.135,-ray.y);
@@ -56,8 +56,8 @@ fn lanternLight(world:vec3f,ray:vec3f,water:bool)->vec3f{
   let u=scene.up.xyz;
   var scatter=0.;
   if(water){
-    let flow=world.xz+scene.ship.z*vec2f(-.39,.26);
-    scatter=noise(flow*vec2f(.97,2.82))*.62+noise(flow*vec2f(2.1,6.73))*.38;
+    scatter=noise(world.xz*vec2f(.97,2.82)+scene.waterPhase[2].zw)*.62+
+      noise(world.xz*vec2f(2.1,6.73)+scene.waterPhase[3].xy)*.38;
   }
   for(var i=0;i<9;i++){
     let lamp=scene.lamps[i];

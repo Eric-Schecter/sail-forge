@@ -1,0 +1,2 @@
+# Keep the exact checkpoint bytes used by the vision manifest.
+models/vision-*.json -text whitespace=cr-at-eol

@@ -2,6 +2,7 @@
 // never text prompts, predictions, or history. Other builds use ordinary fetch.
 const manifest=typeof document!=='undefined'&&document.getElementById('ship-assets')
 const hashes=manifest?JSON.parse(manifest.textContent):null
+export const hasAsset=file=>!!hashes?.[file]
 const pending=new Map()
 let store
 
