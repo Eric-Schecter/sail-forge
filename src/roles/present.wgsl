@@ -15,6 +15,7 @@ struct Presentation {
   night: vec4f, // enabled, direction towards the moon
   lamps: array<vec4f,9>,
   ghostTint: f32,
+  keelOffset: f32,
 }
 @group(0) @binding(0) var hdr: texture_2d<f32>;
 @group(0) @binding(1) var<uniform> scene: Presentation;
@@ -62,14 +63,17 @@ fn noise(p:vec2f)->f32{
 // already handles the sky, sun, crests and shadowing of the water itself.
 fn nearShip(world:vec3f,dir:vec3f,ndc:vec2f,depth:f32,sea:vec3f)->vec3f{
   let len=scene.ship.x;
-  let beam=scene.ship.y;
+  // The chart is packed in full-beam units. Foam and wake widths use
+  // one hull's beam and mirrored distances from the nearest keel.
+  let beam=scene.ship.y-2.*scene.keelOffset;
   let p=(scene.worldToHull*vec4f(world,1.)).xyz;
   if(length(p.xz)>len*2.1){return sea;}
   let time=scene.ship.z;
   let wind=clamp(scene.ship.w*.05,0.,1.);
-  let lookup=p.xy/vec2f(len,beam*2.)+.5;
-  let breadth=textureSampleLevel(halfBreadth,bilinear,lookup,0.).r*beam*.5;
-  let gap=length(max(vec2f(abs(p.x)-len*.5,abs(p.z)-breadth),vec2f(0)));
+  let lookup=p.xy/vec2f(len,scene.ship.y*2.)+.5;
+  let breadth=textureSampleLevel(halfBreadth,bilinear,lookup,0.).r*scene.ship.y*.5;
+  let across=abs(abs(p.z)-scene.keelOffset);
+  let gap=length(max(vec2f(abs(p.x)-len*.5,across-breadth),vec2f(0)));
   let scale=clamp(beam*.088,.4,1.25);
   let local=gap/scale;
   let flow=world.xz/scale;
@@ -125,7 +129,6 @@ fn nearShip(world:vec3f,dir:vec3f,ndc:vec2f,depth:f32,sea:vec3f)->vec3f{
   let speed=scene.bank.y;
   let drive=(.82*smoothstep(0.,2.6,speed)+.18*smoothstep(2.,5.7,speed))*immersed;
   let aft=-p.x-.46*len;
-  let across=abs(p.z);
   let tint=mix(mix(scene.sunlight.rgb,vec3f(.82,.94,1.),.47),vec3f(.065,.18,.31),scene.night.x);
   if(drive>0. && aft>-.09*len && aft<1.46*len){
     let trail=max(0.,aft);

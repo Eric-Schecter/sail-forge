@@ -15,7 +15,8 @@ import {surfaceProgram,surfaceBuilder} from '../../src/roles/surface-program.js'
 
 const out='research/loft/decks'
 const seeds=[baselineSeed,17,2026]
-const primary=new Set(['galleon','fuchuan','longship','royal-galley','fluyt','sampan'])
+const primary=new Set(['galleon','fuchuan','longship','royal-galley','fluyt','sampan','tekkosen',
+  'geobukseon','first-rate','polynesian-catamaran'])
 const focused=process.argv.includes('--focus')
 const structures=['Quarterdeck','Forecastle','Deck stairs','Sterncastle','Sun canopy','Working deck','Thwarts']
 const {min,max}=Math
@@ -119,11 +120,14 @@ function inspect(plan,sections){
   const {calls,ship}=build(plan,sections)
   const legs=lowerMasts(ship,plan)
   const shellOps=calls.filter(op=>op.part==='Hull'&&op.mat==='hull'&&['grid','endCap'].includes(op.kind))
-  assert.equal(shellOps.length,4,'both sides and both end caps required')
+  assert.equal(shellOps.length,4,'single hull with end caps or four canoe sides required')
+  assert.equal(shellOps.filter(o=>o.kind==='endCap').length,plan.deck.twin?0:2)
   const shell=digest(shellOps)
-  const base=calls.find(op=>op.part==='Hull'&&op.mat==='deck'&&op.kind==='grid')
-  assert.equal(base?.note,'主甲板铺板')
-  const planking=digest([base])
+  const decking=calls.filter(op=>op.part==='Hull'&&op.mat==='deck'&&op.kind==='grid')
+  const base=decking[0]
+  if(plan.deck.twin)assert.deepEqual(decking.map(o=>o.note),['左舟铺板','右舟铺板','纵向桅座承板'])
+  else assert.equal(base?.note,'主甲板铺板')
+  const planking=digest(plan.deck.twin?decking:[base])
   const supports=[],treads=[],stringers=[],obstacles=[],surfaces=[base]
   const terrace=[],ladder=[],rungs=[],gatePosts=[]
   const metrics={faces:0,masts:legs.length,steps:0,groups:{},degenerates:{},conflicts:[],misses:[]}
@@ -151,6 +155,7 @@ function inspect(plan,sections){
       })
     }
     if(kind==='grid'&&mat==='deck'&&['Hull','Quarterdeck','Forecastle'].includes(part)&&op!==base)surfaces.push(op)
+    if(kind==='grid'&&part==='Carapace'&&mat==='cannon')surfaces.push(op)
     if(note==='艉楼顶层与围栏'){
       if(kind==='grid'&&mat==='deck')terrace.push(op)
       if(kind==='rod'&&mat==='walnut')gatePosts.push(new Line3(args[1],args[2]))

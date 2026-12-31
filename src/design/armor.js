@@ -13,6 +13,7 @@ function beltLimit(d,{section,aft,forecastle}){
   const pins=gallery&&max(.92,min(1.84,min(...sample(36,u=>section(mix(a,b,u))[1]))-.58))
   return t=>{
     const [,rise,draft]=section(t)
+    if(d.guns===3)return (draft+.047*rise)/(rise+draft)
     const top=d.shields?max(.35,min(.773,1-.73/(rise+draft))):.773
     if(!gallery)return top
     const bank=min(.754,max(.35,(pins-.69+draft)/(rise+draft)))
@@ -101,7 +102,7 @@ export function copperBottom(shop,plan,sections,hull){
       // would give nearly every two-deck ship the same lining height.
       const [,rise,draft]=hull.section(t),depth=rise+draft
       const size=min(1,depth*(d.guns===2?.187:.29))
-      const sill=(d.guns===2?.564:.708)-(.44*size+.09)/depth
+      const sill=d.guns===3?water+.045*(1-water):(d.guns===2?.564:.708)-(.44*size+.09)/depth
       top=min(top,max(.25,sill))
     }
     const low=max(.141,min(water*.64+.02,.69*top))

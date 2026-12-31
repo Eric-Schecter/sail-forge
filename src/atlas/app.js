@@ -18,7 +18,7 @@ const group=$('group')
 for(const [id,title] of Object.entries(familyNames))group.add(new Option(title,id))
 if(params.has('group'))group.value=params.get('group')
 if(group.selectedIndex<0)group.selectedIndex=0
-const filtered=()=>featured.filter(c=>!group.value||(group.value==='new'?c.edition===2:c.family===group.value))
+const filtered=()=>featured.filter(c=>!group.value||(group.value==='new'?c.edition>=2:c.family===group.value))
 function report(e){
   console.error(e)
   $('error').textContent=e.message||String(e)

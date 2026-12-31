@@ -5,6 +5,11 @@ export const outfits={none:'标准甲板',war:'舷炮与炮车',trade:'货垛与
 export const beaks=['短艏','卷首','鎏金飞鸟','木雕龙首','鎏金胜利女神']
 export const emblems=['无纹章','罗盘','日轮','商会锚印','双翼','星月','百合','盾徽','王冠双狮盾','新月花章']
 export const rowingRange=deck=>[0,deck?.bulwark?28:16]
+export function maxGunDecks({length,deck}){
+  if(deck.twin)return 0
+  if(deck.carapace)return 1
+  return length>=45&&!deck.oars&&!deck.bulwark?3:2
+}
 export const spurLimits=[8,60]
 export const defaultFinish=Object.freeze({age:52,craft:72,care:46})
 export function normalize(raw){
@@ -47,7 +52,13 @@ export function normalize(raw){
   // the older geometry and the exact representation of saved recipes.
   if(raw.deck?.beak===4)plan.deck.beak=4
   const d=plan.deck
-  if(raw.deck?.lattice===1&&d.cabin===2&&d.gallery&&!d.bulwark)d.lattice=1
+  // A third tier uses the full hull depth. Rowing galleries instead have
+  // their own one- or two-tier battery above the oarlocks.
+  if(raw.deck?.twin===1)d.twin=1
+  else if(raw.deck?.carapace===1)d.carapace=1
+  if(raw.deck?.guns===3)d.guns=maxGunDecks(plan)
+  // A galleried tower can also sit above an enclosed rowing battery.
+  if(raw.deck?.lattice===1&&d.cabin===2&&d.gallery)d.lattice=1
   if(d.beak===2&&Number.isFinite(raw.deck?.neck))d.neck=Math.round(Math.min(55,Math.max(10,raw.deck.neck)))
   if(raw.deck?.thwarts===1&&d.oars&&!d.guns&&!d.cargo&&!d.cabin&&!d.beak&&!d.bulwark&&
     !raw.deck.ram&&!plan.rig.masts.length&&!d.raised&&!d.forward)d.thwarts=1
@@ -66,6 +77,20 @@ export function normalize(raw){
   for(const [key,lo,hi,def] of [['battery',0,4,4],['stacks',1,3,2],['tender',75,112,100]]){
     const x=raw.deck?.[key]
     plan.deck[key]=Number.isFinite(x)?Math.round(Math.min(hi,Math.max(lo,x))):def
+  }
+  if(d.twin){
+    // The bridge and steering sweep replace the single-hull equipment.
+    Object.assign(d,{guns:0,raised:0,forward:0,gallery:0,cabin:0,cargo:0,beak:0,
+      outfit:'none',oars:0,battery:0,shields:0})
+    for(const k of ['ram','bulwark','sweepSpan','lanterns','thwarts','lattice'])delete d[k]
+    plan.rig.sprit=plan.rig.jib=0
+  }else if(d.carapace){
+    Object.assign(d,{raised:0,forward:0,gallery:0,cabin:0,cargo:0,battery:0,outfit:d.guns?'war':'none'})
+    d.guns=Math.min(1,d.guns)
+    d.sweepSpan=Math.min(21,d.sweepSpan??19)
+    delete d.ram
+    delete d.lattice
+    plan.rig.sprit=plan.rig.jib=0
   }
   return plan
 }

@@ -83,7 +83,8 @@ export function squareSails(shop,ship,opts,f,station,lash){
     // The cloth hangs from the yard with a hollow leech, eased seams
     // and a raised foot. The head stays attached at every wind setting.
     const bottom=longship?.929:j===0?1.037:min(1.397,sizes[j-1]/span*.914)
-    const fullness=min(clear*.127,wind*min(.274*depth,.167*span))
+    // Leave room for the stays and the next mast even on a crowded rig.
+    const fullness=min(clear*.153,wind*min(.315*depth,.184*span))
     const unit=32/opts.length
     const excursion=1.24*min(1.78*unit,.139*min(span,depth+.18))/max(.65,cos(angle))
     station.reach=max(station.reach,f.lead+fullness/max(.68,cos(angle))+excursion+.28)
@@ -93,7 +94,7 @@ export function squareSails(shop,ship,opts,f,station,lash){
       const q=2*u-1,weight=sin(PI*u),drop=sin(PI*v)
       const half=span*.5*(mix(.938,bottom,v)-.071*drop)
       const pleat=.059*(sin(PI*u*gore)**2-.5)*drop**.62
-      const fill=drop**.86*(.23+.77*weight**.66)*(1.12-.24*v)
+      const fill=drop**.85*(.33+.67*weight**.74)*(1.16-.32*v)
       const foot=arch*depth*v**3*weight**.86
       const draw=spar*(.94-.4*abs(q))
       const pocket=min(.42,.066*depth)*v*weight

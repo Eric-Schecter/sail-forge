@@ -31,13 +31,17 @@ function assemblySpans(parts,work,plan,review,spars){
       const index=invert?op.ny-1-j:j
       const stride=rows?3*(rows[j+1]-rows[j]):6*op.nx
       const offset=rows?3*rows[j]:j*stride
+      // Cropped rows (for example the two-ended canoe's first strake)
+      // need not split evenly. Never hand Nova a fraction of a triangle.
+      const triangles=stride/3
       for(let k=0;k<boards;k++){
-        const a=first+offset+k*stride/boards
+        const a=Math.floor(k*triangles/boards),b=Math.floor((k+1)*triangles/boards)
+        if(a===b)continue
         // The neighbouring strakes have staggered butt joints. Port and
         // starboard share the same building course at the keel.
         const order=j%2?boards-1-k:k
         const progress=(index+(boards===1?.5:order*.43+(k%3)*.51))/(op.ny+(boards===1?0:3))
-        add(a,stride/boards,start+(end-start)*progress)
+        add(first+offset+a*3,(b-a)*3,start+(end-start)*progress)
       }
     }
   }

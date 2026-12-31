@@ -5,6 +5,17 @@ export const metaSize=4
 export const featureVersion='ship-context-1'
 export const contextSize=outputs=>referenceSlots*(metaSize+outputs)
 
+// A free V2 prediction cannot express these construction features. Only
+// propose the special layout to the editor if the description agrees both
+// lexically and semantically, with a clear lead over the next candidate.
+export function structuralReference(ranked){
+  const [hit,other]=ranked
+  if(!hit||hit.alias||hit.cosine==null||hit.cosine<.62||hit.lexical<.10||
+    hit.score-(other?.score??0)<.075)return
+  const d=hit.card.centre?.deck
+  if(d?.twin||d?.carapace||d?.guns>2)return {card:hit.card,kind:'semantic',weight:.5}
+}
+
 export function selectReferences(ranked,text){
   const first=ranked[0]
   if(!first)return []

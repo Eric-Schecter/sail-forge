@@ -13,7 +13,7 @@ export function sideRelief(shop,{deck:d,rig,paint},{skin,section,aft,forecastle,
   const rich=d.decor===2
   const amount=(d.relief??(rich?64:24))*.01
   const cells=Math.round(7+amount*5+(east?3:0))
-  const low=d.guns&&!d.bulwark?(d.guns===2?.858:.867):.858
+  const low=d.guns===3?.916:d.guns&&!d.bulwark?(d.guns===2?.858:.867):.858
   const high=.963
   shop.part('Hull relief')
   for(const s of [-1,1]){

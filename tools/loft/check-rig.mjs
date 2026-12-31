@@ -14,7 +14,8 @@ import {poseRig} from '../../src/roles/sail-pose.js'
 import {breeze} from '../../src/roles/export-motion.js'
 
 const out='research/loft/rig'
-const focus=new Set(['royal-galley','galleon','longship','fuchuan','schooner','sampan','ship-of-the-line'])
+const focus=new Set(['royal-galley','galleon','longship','fuchuan','schooner','sampan','ship-of-the-line','tekkosen',
+  'geobukseon','first-rate','polynesian-catamaran'])
 const focused=process.argv.includes('--focus')
 const priorOnly=process.argv.includes('--baseline')
 const {min,max,abs}=Math
@@ -129,7 +130,9 @@ function inspect(plan,sections,staged){
     ribs:0,deadeyes:0,degenerates:{},duplicates:[],misses:[],crossings:[]}
   const rigStart=program.tasks[program.phases.rig]?.op.id??program.ops.length
   const rig=program.ops.slice(rigStart)
-  const decks=program.ops.filter(o=>o.kind==='grid'&&o.name==='deck'&&['Hull','Quarterdeck','Forecastle'].includes(o.part))
+  const decks=program.ops.filter(o=>o.kind==='grid'&&(
+    o.name==='deck'&&['Hull','Quarterdeck','Forecastle'].includes(o.part)||
+    o.part==='Carapace'&&o.name==='cannon'))
   for(const op of decks)prepare(op,writer)
   const hash=createHash('sha256')
   for(const [key,b] of writer.batches){

@@ -80,7 +80,7 @@ export function schematic(events,plan,mode){
       p.jib='无单双'[plan.rig.jib]||'无'
       p.sprit=plan.rig.sprit
     }
-    if(p.武装)p.guns='无单双'[plan.deck.guns]
+    if(p.武装)p.guns='无单双三'[plan.deck.guns]
     if(p.舷色){
       p.edge='素线菱条'[plan.paint.border]
       p.symbol='素星日锚翼月花盾'[plan.paint.emblem]
@@ -156,9 +156,10 @@ export function draft(c,w,h,events,plan,mode){
     }
     if(p.guns&&p.guns!=='无'){
       const n=Math.round(length/40)
-      for(let i=0;i<n;i++)for(let j=0;j<(p.guns==='双'?2:1);j++){
+        const rows=p.guns==='三'?3:p.guns==='双'?2:1
+        for(let i=0;i<n;i++)for(let j=0;j<rows;j++){
         const t=.08+.78*i/(n-1)+j*.024
-        c.fillStyle=last==='guns'?gold:paper;c.fillRect(a+length*t,sheer(t)+10+j*14,8,6)
+          c.fillStyle=last==='guns'?gold:paper;c.fillRect(a+length*t,sheer(t)+10+j*(rows===3?9:14),8,6)
       }
     }
     if(p.beak&&p.beak!=='短')line([[b-19,154],[b+16,131],[b+38,106],[b+26,107]],'beak')

@@ -16,7 +16,11 @@ export function finishPlan(p,s,art,metal,force,f,e){
   let surface=art.surface
   if(metal)surface=/铁|iron/i.test(metal)&&!metal.includes('钢')?'iron':'steel'
   else if(metal===null||invalidation.test(s)||plainWood.test(s))surface=surface==='dark'?'dark':'wood'
+  // A style suggestion such as “mighty” must not exchange an inherited
+  // iron belt for steel. A named material or removal still takes priority.
+  if(p.armor&&surface==='steel'&&!metal&&!/钢|steel/i.test(s))surface=p.armor
   if(materialLock.test(s)&&!metal)surface=undefined
+  if(surface==='wood'||surface==='dark')delete p.armor
   if(['steel','iron','copper'].includes(surface)){
     p.armor=surface
     const copper=surface==='copper'

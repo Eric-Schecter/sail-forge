@@ -22,7 +22,7 @@ export function breeze(panels){
     cuts.set(r,{width,axis,phase:.19*a.x+.105*a.z+.135*a.y,
       size:Math.min(1.6,.10*Math.min(width,height))})
   }
-  return angle=>(r,i,v)=>{
+  return (angle,underWay=false)=>(r,i,v)=>{
     const u=i%(r.nx+1)/r.nx,h=Math.floor(i/(r.nx+1))/r.ny
     const {axis,width,size,phase}=cuts.get(r)
     if(r.kind==='flag')return v.set(0,0,0)
@@ -31,7 +31,14 @@ export function breeze(panels){
     const wave=angle-phase-4.08*h-2.4*u,span=sin(PI*u),drop=sin(PI*h)
     const foot=square?h*h*h*span:0
     let bend=drop*((.18+.46*span)*sin(wave)+.14*sin(wave-4*u))+.38*foot*sin(wave+.55)
-    if(r.kind==='batten')bend*=.32*sin(7*PI*h)**2
+    if(r.kind==='batten'){
+      // Keep spar flex distinct from flutter between ribs. The GLB
+      // loop oscillates around the sculpted shape, with no net drift.
+      const aft=Math.max(0,(u-.2)/.8),arch=4*aft*(1-aft)
+      const flex=drop*(.68*arch+.46*aft)
+      bend=flex*((underWay?.21:0)+.26*sin(angle-phase-1.4*h)+.11*sin(wave))+
+        arch*sin(7*PI*h)**2*(.13*sin(wave)+.05*sin(wave-4*u))
+    }
     v.copy(axis).multiplyScalar(size*bend)
     v.y=size*.16*foot*cos(wave)
   }

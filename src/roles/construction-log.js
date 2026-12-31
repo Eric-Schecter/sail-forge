@@ -3,7 +3,7 @@
 // This is runtime metadata only, never mesh.userData or a second set of buffers.
 export const partNames={
   Hull:'船壳与甲板',Broadside:'舷侧炮列',Beakhead:'艏斜桅与锚',Figurehead:'船首雕像',
-  'Hull relief':'舷侧浮雕',
+  'Hull relief':'舷侧浮雕',Carapace:'龟背拱甲',
   'Carved serpent':'龙首雕刻','Stern gallery':'尾廊与雕花','Stern rail':'艉栏',
   'Sun canopy':'遮阳篷',Sterncastle:'尾楼',Sweeps:'划桨',Oarlocks:'桨座','Rail shields':'舷盾',
   'Deck fittings':'甲板设施','Gun carriages':'甲板炮车','Naval ensign':'艉旗',

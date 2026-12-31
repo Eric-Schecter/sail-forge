@@ -419,6 +419,7 @@ export async function novaDevice(){
         uniforms[61]=sea.speed??0
         uniforms[62]=sea.wake??0
         uniforms[63]=sea.pace??0
+        uniforms[tintOffset+1]=sea.plan.keelOffset??0
         if(motion.night){
           uniforms.set([1,...motion.lights[0].direction],nightOffset)
           if(motion.lamps)uniforms.set(motion.lamps,nightOffset+4)

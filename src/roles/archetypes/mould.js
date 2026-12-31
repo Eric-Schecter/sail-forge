@@ -10,6 +10,7 @@ export function upgrade(entry,edition,fields){
   const [family,context]=origins[entry.id]??[entry.family,entry.context]
   if(!profiles[entry.id]||!familyNames[family]||!context)throw Error('缺少船型资料 '+entry.id)
   const centre={...profiles[entry.id],deck:fittings[entry.id]||{}}
+  if(entry.armor)centre.armor=entry.armor
   const {length,beam,hull,stations,oars}=centre
   const aspect=length/beam
   const range=(v,r,a,b)=>[Math.max(a,v-r),Math.min(b,v+r)]
@@ -20,7 +21,7 @@ export function upgrade(entry,edition,fields){
       rocker:range(hull.rocker,9,-100,100)},
     stations:stations.map(m=>({x:range(m.x,1,9,90),h:range(m.h,4,31,121),w:range(m.w,2,12,64)}))
   }
-  const constraints={sails:fields.sails,gunDecks:'无单双'.indexOf(fields.guns),oarPairs:oars,
+  const constraints={sails:fields.sails,gunDecks:centre.deck.guns??'无单双'.indexOf(fields.guns),oarPairs:oars,
     minMastGap:14}
   if((fields.sails==='无'?0:fields.sails.length)!==stations.length||
     (fields.oars==='无')!==(oars===0)||!Number.isInteger(oars)||oars<0||
@@ -42,6 +43,6 @@ export function sampleMould(card,seed){
   const maxBeam=Math.floor(length/r.aspect[0]*10)/10
   const beam=clip(round(length/draw('aspect',r.aspect)),minBeam,maxBeam)
   const vector=(name,obj)=>Object.fromEntries(Object.entries(obj).map(([k,v])=>[k,Math.round(draw(name+'/'+k,v))]))
-  return {length,beam,deck:c.deck,hull:vector('hull',r.hull),oars:c.oars,
+  return {...c,length,beam,hull:vector('hull',r.hull),
     stations:r.stations.map((m,i)=>vector('mast/'+i,m))}
 }

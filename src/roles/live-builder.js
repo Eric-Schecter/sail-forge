@@ -24,7 +24,10 @@ function visible(program,input){
     const ribs=ops.filter(keel)
     for(let i=0;i<=64;i+=4){
       const sides=skins.map(op=>sample(32,(v,j)=>op.args[3](i/64,v,i,j)[0]))
-      ribs.push(path('Sections','oak',sides[0].reverse().concat(sides[1].slice(1)),.067))
+      // The first pair is always the outboard envelope. Keep the passage
+      // between the two keels clear even in the temporary open frame.
+      const pairs=sides.length===4?[[0,2],[3,1]]:[[0,1]]
+      for(const [a,b] of pairs)ribs.push(path('Sections','oak',sides[a].reverse().concat(sides[b].slice(1)),.067))
     }
     return ribs
   }

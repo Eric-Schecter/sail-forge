@@ -58,7 +58,7 @@ export function surfaceProgram(plan,sections,edged,measureOnly=false,layout){
   const info={...ledSheets(shop,hull,sub=>rig(sub,hull,plan),equipment,edged),equipment}
   cuts.normals=ops.length
   const skins=ops.filter(op=>op.skin)
-  if(skins.length!==2)throw Error('无法建立船体型线')
+  if(skins.length!==(plan.deck.twin?4:2))throw Error('无法建立船体型线')
   if(measureOnly)return {ops,skins,info,levels:hull.levels,cuts,total}
   const tasks=[],phases={},landmarks={}
   let weight=0

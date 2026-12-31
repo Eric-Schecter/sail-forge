@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import {cards} from '../../src/roles/archetypes/catalog.js'
 import {assembleEdit} from '../../src/roles/mlp/predict.js'
 import {normalize} from '../../src/roles/schema.js'
+import {stylePhrases} from '../../src/roles/mlp/style-input.js'
+import {retriever} from '../../src/roles/archetypes/search.js'
 
 // Pass through all learned edit gates, so these cases isolate the
 // explicit directives applied after prediction. The browser test exercises
@@ -13,6 +15,28 @@ function plan(sentence,card=royal){
   return assembleEdit(fields,[{card}],{sentence:'甲船，'+sentence},311).plan
 }
 const start=plan('')
+assert.deepEqual(stylePhrases('甲船，铁甲船，钢甲船，乙船，装甲船'),['铁甲船','钢甲船','装甲船'])
+const finder=retriever(cards)
+for(const phrase of ['铁甲战舰','欧洲铁甲船','铁甲船身','钢铁装甲船'])
+  assert(!finder.rank(phrase,null).some(r=>r.alias&&r.card.id==='tekkosen'),phrase)
+const plated=cards.find(c=>c.id==='tekkosen')
+assert.equal(plated.baseline.armor,'iron')
+assert.equal(cards.find(c=>c.id==='atakebune').baseline.rig.masts.length,0)
+for(const seed of [311,17,2026]){
+  const edit=(sentence,art={})=>assembleEdit(fields,[{card:plated}],{sentence:'甲船，'+sentence},seed,art).plan
+  const p=edit('')
+  assert.equal(p.armor,'iron')
+  assert.equal(p.deck.lattice,1)
+  assert.equal(p.deck.outfit,'war')
+  assert.equal(p.deck.oars,24)
+  assert.deepEqual(p.rig.masts.map(m=>m.sail),['square1'])
+  assert.equal(edit('钢铁装甲').armor,'steel')
+  assert.equal(edit('霸气些',{surface:'steel'}).armor,'iron')
+  const wood=edit('去掉铁甲')
+  assert.equal(wood.armor,undefined)
+  assert.deepEqual(wood.deck,p.deck)
+  assert.deepEqual(wood.rig,p.rig)
+}
 const actual=plan('钢铁装甲，霸气些')
 assert.equal(actual.armor,'steel')
 assert(actual.beam>start.beam&&actual.hull.mid>start.hull.mid&&actual.deck.ram>start.deck.ram)

@@ -1,5 +1,5 @@
 import {decodeRig,inferBrief,namedPaint} from '../design/brief.js'
-import {rowingRange,clip,round,forms,normalize,emblems,spurLimits} from './schema.js'
+import {rowingRange,clip,round,forms,normalize,emblems,spurLimits,maxGunDecks} from './schema.js'
 import {indexFor,planRig} from './refit-rig.js'
 import {decisions} from './refit-ai.js'
 import {fittedPairs,oarRequest,oarSpelling} from '../design/rowing.js'
@@ -197,7 +197,7 @@ export async function revise(plan,raw,{keepClear=[],...options}={}){
   const degree=needDegree?magnitude(edit.text,ask):null
   const color=edit.specs.get('sail')
   const resolveTone=color?.tone? tone(color.tone,ask):null
-  if(edit.specs.has('guns')&&edit.specs.get('guns')>2)reject('这套船体支持 0 到 2 层炮列。')
+  if(edit.specs.has('guns')&&edit.specs.get('guns')>maxGunDecks(plan))reject('这套船体最多支持 '+maxGunDecks(plan)+' 层炮列。')
   const log=await solve(plan,edit.text,options)
   const next=structuredClone(plan),changes=[],keys=[]
   const changed=(key,label)=>{keys.push(key);changes.push(label)}

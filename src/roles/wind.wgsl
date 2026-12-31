@@ -68,10 +68,14 @@ fn displacement(p:Point)->vec3f {
   }else if(kind==2u){
     bend+=drop*(.11*ripple+.25*u*u*sin(front+v));
   }else{
-    // Seven independent strips restrained at the bamboo battens.
-    if(abs(7.*v-round(7.*v))*p.grid.w<7.){return vec3f(0.);}
+    // The first fifth stays at the mast. The bamboo bows in one slow
+    // arc across the fan. Only the faster flutter dies at each batten.
+    let aft=clamp((u-.2)/.8,0.,1.);
+    let arch=4.*aft*(1.-aft);
+    let flex=drop*(.68*arch+.46*aft);
     let strip=sin(7.*pi*v);
-    bend=(bend+.14*ripple*span)*strip*strip*.32;
+    bend=flex*(.21+.20*gust+.11*sin(front))+
+      strip*strip*arch*(.15*pressure+.055*ripple);
   }
   var travel=bend*scale*load;
   if(travel<0.){

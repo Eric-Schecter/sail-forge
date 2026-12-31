@@ -4,6 +4,30 @@ import {batterySeal} from './stern-carving.js'
 const X=t=>t*32-16
 const signs=[-1,1]
 
+// A three-decker carries its lowest battery above the waterline, even
+// amidships where the keel is deepest. Measure the available height from
+// the immersed sections and leave the top rail clear for the frieze.
+export function tieredBattery(shop,{skin,section,water}){
+  const level=(t,row,delta=0)=>{
+    const n=t*64,i=min(63,Math.floor(n)),v=mix(water[i],water[i+1],n-i)
+    return mix(v,1,.195+row*.235+delta)
+  }
+  for(const s of signs){
+    for(let j=0;j<3;j++){
+      shop.note?.((s<0?'左':'右')+'舷第 '+(j+1)+' 层炮带')
+      const stripe=(t,d,off)=>skin(t,level(t,j,d),s,off)
+      shop.grid('oak',64,4,(t,v)=>[stripe(t,(v-.5)*.181,.043),t*4,v,.83+.16*v],s<0)
+      for(const edge of [-1,1]){
+        shop.tube('tar',sample(64,t=>stripe(t,edge*.094,.048)),.043,7)
+      }
+    }
+  }
+  return (t,row)=>{
+    const [,rise]=section(t)
+    return {level:level(t,row),size:min(.86,rise*.206)}
+  }
+}
+
 // In a galleass the sweeps, gun muzzles and quarterdeck are on different
 // levels. Use the actual sections for all three. Units are 1/32 of LOA.
 export function screenHeight(d,levels){

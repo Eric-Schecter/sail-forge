@@ -319,7 +319,8 @@ export function rig(shop,ship,opts) {
       const cloth=(u,v)=>{
         const p=spar(u).lerp(c,v)
         const f=sin(PI*u)*sin(PI*v)
-        p.z+=wind*(f*min(wide*.126,1.78)+.48*sin(v*PI))+.072*sin(PI*u*24)*sin(v*PI)
+        const pocket=revised?min(wide*.156,h*.143,2.26):min(wide*.126,1.78)
+        p.z+=wind*(f*pocket+(revised?min(.69,.082*wide):.48)*sin(v*PI))+.072*sin(PI*u*24)*sin(v*PI)
         p.y+=(revised?min(1.56,h*.076):min(.97,h*.04))*sin(PI*v)*(1-u)
         return p
       }
@@ -350,7 +351,9 @@ export function rig(shop,ship,opts) {
   const fore=tops.at(-1)
   if(fore){
     if(config.sweep&&!config.jib){
-      const t=revised?.856:.955
+      // A single long antenna reaches into the narrow bow. Take its
+      // stay to the wider shoulder, clear of the forward sail pocket.
+      const t=revised?(tops.length===1?.798:.856):.955
       const pin=vec(revised?X(t):14.55,floor(t)+.51,-config.tack*width(t))
       rope(fore.stay,pin,.032,.18)
     }else{
@@ -426,7 +429,7 @@ export function rig(shop,ship,opts) {
 }
 
 // Four-sided fore-and-aft sail. The inclined gaff carries the head. In the
-// battened version each panel curves separately between the bamboo battens.
+// battened version the bamboo and the cloth share a curved profile.
 function foreAndAft(shop,{opts,i,mast,point,top,wind,h,gapA,gapB,edge,main,crest,ship,safeFoot,revised}) {
   const {part,tube,rope,rod,bead,seam,haul=()=>{}}=shop
   const lug=mast.sail==='lug'
@@ -435,24 +438,45 @@ function foreAndAft(shop,{opts,i,mast,point,top,wind,h,gapA,gapB,edge,main,crest
   const forward=lug?min(.18*chord,gapB*.26):-.13
   const stiff=lug?7:1
   const low=safeFoot(.151,u=>point(.151,mix(forward,-chord*(lug?.82:1),u),.356+.103*u*chord))
-  // A batten is straight in plan and the pocket between battens takes
-  // the wind. Change the slope and chord up the fan, keeping the seven
-  // rigid courses in register with the wind and folding animation.
+  // The fan is tied to the mast along the luff, with a spar at each end.
+  // Cloth, battens, sheet eyes and seams need the same loaded section.
   const fan=lug?min(1,chord/h*1.66):0
   const peak=lug?.963:.949
   const throat=lug?.718-.076*fan:.604+min(.072,chord/h*.089)
   const forwardAt=v=>lug?forward*(1-.43*v):forward
   const chordAt=v=>lug?chord*(.774+.146*sin(v*PI)-.249*v**4):chord*(1-.315*v+.063*sin(v*PI))
   const tieAt=v=>lug?forwardAt(v)/(forwardAt(v)+chordAt(v)):0
-  const standOff=.12+.021*chord*max(.91,wind)
-  const purchase=()=>surface(1,0).add(vec(-.198,0,standOff+.115))
+  const fullness=wind/(.58+.42*wind)
+  const trim=.115+.0035*Math.abs(opts.rig.yaw)+.065*fullness
+  const standOff=.14+.025*chord
+  const purchase=()=>surface(1,0).add(vec(-.198,0,-standOff-.115))
   const surface=(u,v)=>{
     if(revised){
       const dx=mix(forwardAt(v),-chordAt(v),u)
       const y=mix(low+(.026+.043*fan)*u,mix(throat,peak,u),v)
-      const curve=lug?Math.abs(sin(PI*stiff*v)):sin(PI*v)
-      const belly=wind*min(1.46,chord*(lug?.043:.125))*curve*(.14+.86*sin(PI*u))
-      return point(y,dx,.424+.138*u*chordAt(v)+belly)
+      if(lug){
+        const span=chordAt(v),rise=sin(PI*v)
+        const tie=.424+.138*tieAt(v)*span
+        if(dx>=0)return point(y,dx,.424+.138*u*span)
+        // Ease the sheet in the middle of the fan. The upper battens
+        // twist farther off the centreline, even looking straight aft.
+        const angle=trim+.092*v+fullness*.212*rise
+        const s=-dx/span
+        const bow=.104*fullness*rise
+        const camber=4*s*(1-s)*(1.16-.32*s)*bow
+        // A bent batten has a shorter projected chord. Keep its arc
+        // length approximately constant as its draft increases.
+        const length=span/(1+8/3*bow*bow)
+        const c=cos(angle),b=sin(angle)
+        const pocket=min(span*.045,(throat-low)*h*.047)*fullness*
+          Math.abs(sin(PI*stiff*v))*(.84*sin(PI*s)+.16*s)
+        return point(y,length*(b*camber-c*s),tie+length*(b*s+c*camber)+pocket)
+      }
+      // A gaff has a fixed luff and no intermediate battens. Let its
+      // unsupported leech breathe while the top and bottom spars stay straight.
+      const draw=sin(PI*v)*(.055*(1-u)+.54*u+.72*sin(PI*u))
+      const belly=fullness*min(2.32,chordAt(v)*.195,h*(throat-low)*.23)*draw
+      return point(y,dx,.424+(.185+.085*v)*u*chordAt(v)+belly)
     }
     const head=lug?.77+.129*u+.019*sin(PI*u):.667+.249*u
     const foot=low+.029*u+.018*sin(PI*u)
@@ -483,9 +507,8 @@ function foreAndAft(shop,{opts,i,mast,point,top,wind,h,gapA,gapB,edge,main,crest
     if(lug&&j>0&&j<stiff){
       const head=edge.at(-1)
       if(revised){
-        // Lead each sheet outside the belly instead of through the next
-        // panel. Short strops transfer the load to the batten tips.
-        const eye=head.clone().add(vec(-.106,0,standOff))
+        // Keep the sheet fan on the windward side of the curved leech.
+        const eye=head.clone().add(vec(-.106,0,-standOff))
         haul(rod('tar',head,eye,.055,6),1,v)
         haul(bead('brass',eye,.085),1,v)
         haul(rope(eye,purchase(),.023,.039),1,v,'sheet')
@@ -498,7 +521,7 @@ function foreAndAft(shop,{opts,i,mast,point,top,wind,h,gapA,gapB,edge,main,crest
     bead('walnut',block,.145,.185,.128)
   }
   for(const u of [0,1]){
-    const edge=tube('hemp',sample(32,v=>surface(u,v)),.047)
+    const edge=tube('hemp',sample(revised&&lug?stiff*10:32,v=>surface(u,v)),.047)
     seam?.(edge,u,0,u,1)
   }
   for(const u of revised?[tieAt(1),.56,.943]:[.18,.78]){
@@ -507,7 +530,7 @@ function foreAndAft(shop,{opts,i,mast,point,top,wind,h,gapA,gapB,edge,main,crest
     haul(rope(p,top,.033,revised?.036:.12),u,1,'sheet')
   }
   const boom=surface(1,0),st=max(.011,min(.955,(boom.x+16)/32))
-  for(const s of [-1,1])rope(boom,vec(X(st),ship.floor(st)+.27,ship.width(st)*s*.82),.031,.21)
+  for(const s of [-1,1])rope(boom,ship.sheetPin?.(st,s)??vec(X(st),ship.floor(st)+.27,ship.width(st)*s*.82),.031,.21)
   return max(.25,forward+.26)
 }
 

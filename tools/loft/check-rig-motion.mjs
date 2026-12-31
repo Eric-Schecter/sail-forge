@@ -82,7 +82,7 @@ function check(id){
   const rig=poseRig(ship)
   const sails=rig.panels.filter(p=>p.kind!=='flag'),wind=breeze(rig.panels)
   const links=attachments(rig),bindings={},poses=new Map()
-  const travel=sails.map(p=>({kind:p.kind,stow:0,wind:0}))
+  const travel=sails.map(p=>({kind:p.kind,stow:0,wind:0,rib:0}))
   let worst=0
   function sample(step,angle){
     const windy=angle!==undefined,rest=!step&&!windy
@@ -101,6 +101,13 @@ function check(id){
     }
     sails.forEach((p,i)=>{
       const metric=travel[i],key=windy?'wind':'stow'
+      if(windy&&p.kind==='batten'){
+        // Sample ON the middle batten, not in a pocket between ribs.
+        const v=3/7
+        metric.rib=max(metric.rib,clothShift(p,.5,v).length())
+        for(const [u,h] of [[.5,0],[.5,1],[.16,v]])
+          assert(clothShift(p,u,h).length()<epsilon,id+' wind moved a fixed spar or luff')
+      }
       for(let j=0;j<(p.nx+1)*(p.ny+1);j++){
         const k=(p.first+j)*3
         const delta=hypot(p.to[k]-p.from[k],p.to[k+1]-p.from[k+1],p.to[k+2]-p.from[k+2])
@@ -131,6 +138,7 @@ function check(id){
     for(const angle of windPhases)sample(0,angle)
     sample(0)
     for(const p of travel)assert(p.stow>.01&&p.wind>.0001,id+' stationary '+p.kind)
+    for(const p of travel)if(p.kind==='batten')assert(p.rib>.001,id+' rigid fan in wind')
     return {id,sails:sails.length,bindings,maxDriftM:worst,
       minStowTravelM:min(...travel.map(p=>p.stow)),minWindTravelM:min(...travel.map(p=>p.wind)),
       reversible:true,restored:true}

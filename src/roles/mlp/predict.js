@@ -3,7 +3,7 @@ import {assetJSON} from '../archetypes/assets.js'
 import {orders,emblemCodes,swatches} from '../orders.js'
 import {random} from '../../mesh.js'
 import {network} from './network.js'
-import {selectReferences} from './references.js'
+import {selectReferences,structuralReference} from './references.js'
 import {editRequest} from './edit-input.js'
 import {editNetwork} from './edit-network.js'
 import {styleNetwork,artDirection} from './style-network.js'
@@ -155,10 +155,11 @@ function direct(p,y,text,original,art){
   if(original){
     if(role)setOutfit(p,role)
     // The general parser treats a bare mention of guns as one deck.
-    // Do not demote an existing double battery without a quantity.
-    const tier=s.match(/(?:火炮|舷炮|舰炮|炮位)(?:分|设|改为|排成|改成|共|要)?\s*([单一双二两12])层/)
-    if(tier&&guns!==0)setGuns(p,/[单一1]/.test(tier[1])?1:2)
-    else if(f.guns&&(guns!==1||d.guns!==2||/[单一1](?:层|排|列)/.test(s)))setGuns(p,guns)
+    // Preserve multi-deck ships unless the request specifies a quantity.
+    const tier=s.match(/(?:火炮|舷炮|舰炮|炮位)(?:分|设|改为|排成|改成|共|要)?\s*([单一双二两三123])层/)||
+      s.match(/([单一双二两三123])(?:层|排|列)(?:火炮|舷炮|舰炮|炮)/)
+    if(tier&&guns!==0)setGuns(p,/[单一1]/.test(tier[1])?1:/[三3]/.test(tier[1])?3:2)
+    else if(f.guns&&(guns!==1||d.guns<2||/[单一1](?:层|排|列)/.test(s)))setGuns(p,guns)
     if(f.oars)setOars(p,o.pairs??(f.oars==='无'?0:Math.max(f.oars==='密'?17:3,d.oars)))
   }else{
     if(f.guns)d.guns=guns
@@ -263,9 +264,10 @@ export async function predict(text,seed,finder,version=3){
       break
     }
   }
-  const refs=selectReferences(ranked,brief)
+  const proposal=version>=3&&structuralReference(ranked)
+  const refs=proposal?[proposal]:selectReferences(ranked,brief)
   const references=refs.map(({card,kind,weight})=>({id:card.id,name:card.name,kind,weight}))
-  const request=version>=3&&editRequest(brief,ranked,refs)
+  const request=version>=3&&editRequest(brief,ranked,refs,!!proposal)
   const art=style?await artDirection(request?.sentence??text,refs[0],embed,style):undefined
   if(request){
     const [run,masked]=await Promise.all([getModel(3),embed(request.sentence)])

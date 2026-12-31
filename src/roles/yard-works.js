@@ -149,7 +149,8 @@ export function buildingBerth(plan,skins,finishes){
   const shop=carpentry(scale,slots)
   const {timber,plank,round,period}=shop
   const dice=random(plan.seed)
-  const skin=(i,j,s=1)=>skins[s>0?1:0].args[3](i/64,j/32,i,j)[0]
+  const twins=skins?.length===4
+  const skin=(i,j,s=1,inner=false)=>skins[(s>0?1:0)+(inner?2:0)].args[3](i/64,j/32,i,j)[0]
   // The nine foundation bays can be laid before any hull has been
   // specified. Only the working slip takes dimensions from the loft.
   const sections=skins&&sample(64,(_,i)=>skin(i,0))
@@ -206,9 +207,11 @@ export function buildingBerth(plan,skins,finishes){
     period(4+t*24,dockRelease(x)-4,()=>{
       plank(i%3?'spar':'oak',x,floor+.13,0,.49,.28,2*edge+1.98,.59)
       const a=p.y-.19,b=floor+.268
-      if(Math.abs(p.x-x)>.31)plank('walnut',(p.x+x)/2,b-.136,0,Math.abs(p.x-x)+.74,.27,.82)
-      plank('walnut',p.x,(a+b)/2,0,.53,a-b,.68,.84)
-      plank('oak',p.x,a,0,.76,.18,.94)
+      for(const z of twins?[-p.z,p.z]:[0]){
+        if(Math.abs(p.x-x)>.31)plank('walnut',(p.x+x)/2,b-.136,z,Math.abs(p.x-x)+.74,.27,.82)
+        plank('walnut',p.x,(a+b)/2,z,.53,a-b,.68,.84)
+        plank('oak',p.x,a,z,.76,.18,.94)
+      }
     },releaseAt(x))
     if(i===0||i===16||i%2)return
     period(88+t*93,dockRelease(x)-7,()=>{
@@ -220,16 +223,17 @@ export function buildingBerth(plan,skins,finishes){
     },releaseAt(x))
   })
   // The concave formers remain behind the first planks. Their positions
-  // come from this ship's two loft functions, never from a second hull.
+  // come from each planked side, with a separate origin for each keel.
   times(17,(i,t)=>{
     const station=i*4
     const start=83+96*t
     period(start,322,()=>{
-      for(const s of sides){
+      for(const s of sides)for(const inner of twins?[false,true]:[false]){
         let prev=skin(station,0,s)
+        const origin=prev.z
         for(let j=2;j<=32;j+=2){
-          const end=skin(station,j,s)
-          end.z*=.964
+          const end=skin(station,j,s,inner)
+          end.z=origin+(end.z-origin)*.964
           timber('oak',prev,end,.139,.187,.91)
           prev=end
         }
@@ -237,10 +241,12 @@ export function buildingBerth(plan,skins,finishes){
     })
     if(i>0&&i<16)period(Math.max(start+4,166+t*33),344,()=>{
       const beam=s=>skin(station,31,s)
-      timber('spar',beam(-1),beam(1),.194,.176)
+      if(!twins)timber('spar',beam(-1),beam(1),.194,.176)
       for(const s of sides){
         const top=beam(s)
-        timber('walnut',skin(station,25,s),top.clone().multiply(vec(1,1,.63)),.125)
+        if(twins)timber('spar',top,skin(station,31,s,true),.194,.176)
+        const shoulder=top.clone().setZ(top.z*.63+(twins?skin(station,0,s).z*.37:0))
+        timber('walnut',skin(station,25,s),shoulder,.125)
       }
     })
   })

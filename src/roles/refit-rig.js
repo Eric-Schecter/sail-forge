@@ -59,7 +59,7 @@ function layouts(old,n,blocked,remove){
 function priorFor(plan,text,n){
   const model=predictor({role:plan.role,prompt:text})
   const fixed={
-    count:'零一二三四五'[n],guns:'无单双'[plan.deck.guns],
+    count:'零一二三四五'[n],guns:'无单双'[Math.min(2,plan.deck.guns)],
     size:plan.length<37?'小':plan.length<46?'中':plan.length<55?'大':'巨',
     beam:plan.length/plan.beam>4.2?'窄':plan.length/plan.beam<3?'宽':'中',
     fore:plan.deck.forward>12?'高':'中',stern:plan.deck.raised>30?'高':'中'

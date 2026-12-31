@@ -4,6 +4,7 @@ import coastal from './coastal.js'
 import east from './east.js'
 import west from './west.js'
 import south from './south.js'
+import expansion from './expansion.js'
 import {baselineSeed,upgrade,sampleMould} from './mould.js'
 import {planSeed} from '../loft-plan.js'
 import {fields,decisions} from '../design-fields.js'
@@ -42,13 +43,13 @@ export function compileCard(card,seed=baselineSeed){
 }
 
 const index=new Map()
-for(const [batch,entries] of [[med,atlantic,coastal],[east,west,south]].entries()){
+for(const [batch,entries] of [[med,atlantic,coastal],[east,west,south],expansion].entries()){
   for(const entry of entries.flat()){
     if(!/^[a-z0-9-]+$/.test(entry.id)||index.has(entry.id)||!entry.aliases?.length||
        !entry.name||!entry.en||!entry.description||!entry.descriptionEn||!entry.use||new URL(entry.source).protocol!=='https:')
       throw Error('无效船型卡 '+entry.id)
     const card=upgrade(entry,batch+1,readSlots(entry))
-    // Avoid compiling 60 ships during initial page load. JSON exports include
+    // Avoid compiling every ship during initial page load. JSON exports include
     // the complete, normalised recipe independent of the legacy 34 slots.
     Object.defineProperty(card,'baseline',{enumerable:true,get:()=>compileCard(card)})
     index.set(card.id,card)

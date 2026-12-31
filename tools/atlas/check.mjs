@@ -13,13 +13,13 @@ const short=process.argv.includes('--search')
 mkdirSync(out,{recursive:true})
 mkdirSync(out+'/ships',{recursive:true})
 mkdirSync('dist/atlas/ships',{recursive:true})
-assert.equal(cards.length,60)
+assert.equal(cards.length,64)
 for(const card of cards){
   const plan=compileCard(card),fields=readSlots(card)
   assert.deepEqual(plan,compileCard(card))
   assert.equal(plan.rig.masts.length,fields.sails==='无'?0:fields.sails.length)
   assert.equal(plan.deck.oars>0,fields.oars!=='无')
-  assert.equal(plan.deck.guns,'无单双'.indexOf(fields.guns))
+  assert.equal(plan.deck.guns,card.constraints.gunDecks)
 }
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--force-high-performance-gpu']})
 const outside=[],errors=[]
@@ -64,6 +64,31 @@ try{
       }
       assert.equal(group.find(r=>r.q.includes('潜艇')).selection,'weak')
     }
+  }
+  if(process.argv.includes('--structures')){
+    // A successful search alone does not show that the design head kept
+    // a structure which is unavailable to the older free-design model.
+    const sample=tests.filter(t=>t.ids.length===1&&['geobukseon','first-rate','polynesian-catamaran'].includes(t.ids[0]))
+    assert.equal(sample.length,6)
+    const checks=await page.evaluate(async tests=>{
+      const rows=[]
+      for(const {q,ids} of tests)for(const seed of [311,17,2026]){
+        const {plan,inheritance}=await window.atlasQA.predict(q,seed,4)
+        rows.push({id:ids[0],q,seed,plan,inheritance})
+      }
+      return rows
+    },sample)
+    for(const {id,q,plan,inheritance} of checks){
+      assert.equal(inheritance.base,cards.find(c=>c.id===id).name,q)
+      if(id==='first-rate')assert.equal(plan.deck.guns,3,q)
+      if(id==='geobukseon')assert.equal(plan.deck.carapace,1,q)
+      if(id==='polynesian-catamaran')assert.equal(plan.deck.twin,1,q)
+    }
+    for(const {q} of sample){
+      const rows=checks.filter(r=>r.q===q)
+      assert(new Set(rows.map(r=>r.plan.length+'x'+r.plan.beam)).size>1,q)
+    }
+    console.log('Structural designs',checks.length,'passed')
   }
   if(!short){
     const checks=[]
@@ -123,7 +148,7 @@ try{
       checks.push(result)
     }
     writeFileSync(out+'/catalog.jpg',sheet.toBuffer('image/jpeg',92))
-    const added=cards.filter(c=>c.edition===2)
+    const added=cards.filter(c=>c.edition>=2)
     const pageRenderer=await page.locator('#viewer').getAttribute('data-renderer')
     const extra=createCanvas(sheet.width,Math.ceil(added.length/5)*266)
     extra.getContext('2d').drawImage(sheet,0,extra.height-sheet.height)

@@ -11,7 +11,7 @@ const finder=retriever(cards)
 const seeds=[baselineSeed,0,1,2026,4294967295,...Array.from({length:27},(_,i)=>i*319711+87)]
 const range=(tag,x,[low,high])=>assert(Number.isFinite(x)&&x>=low-1e-8&&x<=high+1e-8,tag+' '+x+' outside '+[low,high])
 const unique=new Set(),names=new Set(),lofts=new Set(),raw=new Set()
-assert.equal(cards.length,60)
+assert.equal(cards.length,64)
 assert.equal(cards.filter(c=>c.edition===2).length,30)
 assert.equal(Object.keys(profiles).length,cards.length)
 let aliases=0

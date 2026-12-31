@@ -1,7 +1,7 @@
 // Shipyard effects over Nova's ocean. Bake half-breadths from the actual
 // hull triangles in local XY, keeping the stem, transom and tumblehome.
 // One byte of breadth spans half the beam. No deck or equipment enters it.
-export function breadthChart({skin,length,beam,skinCount}){
+export function breadthChart({skin,length,beam,skinCount,keelOffset=0}){
   const width=256,height=128
   const pixels=new Uint8Array(width*height)
   if(skin){
@@ -23,7 +23,8 @@ export function breadthChart({skin,length,beam,skinCount}){
         if(f<-.0001||g<-.0001||f+g>1.0001)continue
         const z=Math.abs(f*p.getZ(a)+g*p.getZ(b)+(1-f-g)*p.getZ(c))
         const idx=v*width+h
-        pixels[idx]=Math.min(255,Math.max(pixels[idx],Math.round(z*510/beam)))
+        // Measure from the nearest keel, never across an open channel.
+        pixels[idx]=Math.min(255,Math.max(pixels[idx],Math.round(Math.abs(z-keelOffset)*510/beam)))
       }
     }
   }

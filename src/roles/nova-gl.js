@@ -18,6 +18,39 @@ import {bankFor,basis,stroke} from './oar-drive.js'
 const dock={direction:[.46,.74,.65],color:[1,.9,.76],intensity:4.1}
 const clear=[0,0,0,0]
 
+// Nova's WebGL pass tracks a single vessel. Keep its reflection, but
+// replace the centreline wake with two trails using its contact API.
+// Sample both shoulders from the measured waterline of a single canoe.
+function twinWash(contacts,sea,motion,profile){
+  if(!profile||!sea.speed||!motion.gain)return
+  const {beam,length,keelOffset}=sea.plan
+  const {width,height,pixels}=profile
+  const m=motion.world.elements
+  const wash=(x,z,radius,strength)=>{
+    if(contacts.length<64)contacts.push({radius,strength,
+      position:[m[0]*x+m[8]*z+m[12],m[2]*x+m[10]*z+m[14]]})
+  }
+  const breadth=beam-2*keelOffset
+  const power=motion.gain*Math.min(1,sea.speed/3)
+  const trail=Math.min(sea.wake,length*Math.min(1.2,.52*sea.pace))
+  for(const s of [-1,1]){
+    const axis=s*keelOffset
+    for(let j=0;j<4;j++){
+      const t=.928-j*.032
+      const radius=pixels[Math.floor(height/2)*width+Math.floor(t*width)]*beam/510
+      if(radius>0)for(const d of [-1,1]){
+        wash((t-.5)*length,axis+d*(radius+j*.04*breadth),.26*breadth,power*(.77-j*.13))
+      }
+    }
+    for(let j=0;j<8&&trail>0;j++){
+      const u=(j/8)**1.55
+      const x=-.451*length-u*trail
+      const radius=.34*breadth+u*trail*.112
+      wash(x,axis,radius,power*.76*(1-u))
+    }
+  }
+}
+
 // Update only moving batches. The GL and WebGPU vertex layout is identical.
 function rigging(group,data,upload){
   const rig=poseRig(group),wind=breeze(rig.panels)
@@ -41,7 +74,7 @@ function rigging(group,data,upload){
   return {rig,contact,apply(motion,stow){
     if(!motion&&!stow&&!moving)return
     moving=!!(motion||stow)
-    const gust=motion&&wind(motion.time*3)
+    const gust=motion&&wind(motion.time*3,true)
     const gain=motion?Math.min(1.25,motion.wind/8)*(1-stow)*motion.gain:0
     rig.pose(stow,gust?(r,i,v)=>{gust(r,i,v);v.multiplyScalar(gain)}:null)
     for(const {start,mesh,dst,slot} of cloth){
@@ -83,14 +116,16 @@ export function novaGL(){
         hullProfile=breadthChart(sea.plan)
         profiles.set(sea.plan,hullProfile)
       }
+      const twin=!!sea.plan.keelOffset
       ocean.setOceanVessel({world:motion.world,length,beam,hullProfile,
-        speed:sea.speed,pace:sea.pace,wakeLength:sea.wake,wake:true,bowFoam:true,reflection:true})
+        speed:sea.speed,pace:sea.pace,wakeLength:sea.wake,wake:!twin,bowFoam:!twin,reflection:true})
       const m=motion.world.elements,contacts=[]
       for(let i=0;i<(strokes?.length||0);i+=4){
         const x=strokes[i],z=strokes[i+1],strength=strokes[i+3]
         if(strength>0)contacts.push({position:[m[0]*x+m[8]*z+m[12],m[2]*x+m[10]*z+m[14]],
           radius:strokes[i+2],strength:Math.min(1,strength)})
       }
+      if(twin)twinWash(contacts,sea,motion,hullProfile)
       ocean.setOceanDisturbances(contacts)
       stats.motion.contacts=contacts.length
     }

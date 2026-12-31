@@ -24,7 +24,8 @@ function openBay(ship,plan){
 export function outfit(shop,ship,plan){
   const {deck:d}=plan
   ship.obstacles=[]
-  const inventory={guns:2*(d.guns*d.ports-(d.guns===2?1:0))+(ship.castle?.gunPorts||0),deckGuns:0,crates:0,derricks:0,boats:0}
+  const inventory={guns:d.guns*(2*d.ports-d.guns+1)+(ship.castle?.gunPorts||0),deckGuns:0,crates:0,derricks:0,boats:0}
+  if(d.carapace||d.twin)return inventory
   if(!d.outfit||d.outfit==='none')return inventory
   const bay=openBay(ship,plan)
   if(d.outfit==='war'){
@@ -79,10 +80,13 @@ function ensign({part,rod,bead,grid,tube,seam},ship,bands){
   const cross=tube('gold',sample(8,t=>cloth(.32,t)),.073)
   seam?.(cross,.32,0,.32,1)
 }
+// The top battens bear the next crate. Use their actual upper face for
+// both the stack pitch and the height of the lashing.
+const crateHeight=.943+.046/2
 function crate({box,rod},origin,size,mark){
   const {x,y,z}=origin
   const at=(a,b,c)=>vec(x+a*size,y+b*size,z+c*size)
-  box('hull',at(0,.467,0),.931*size,.917*size,.936*size)
+  box('hull',at(0,.467,0),.931*size,.934*size,.936*size)
   for(const s of sides){
     for(const h of [.07,.89]){
       box('deck',at(0,h,s*.47),size,.115*size,.082*size)
@@ -108,27 +112,26 @@ function freight(shop,ship,p,bay,count){
   part('Lashings and hold cargo')
   for(const side of sides)for(let j=0;j<n;j++){
     const x=start+j*size*1.084,t=T(x),w=ship.width(t)
-    if(w<size+(rowing?2.4:1.42)||size<.72||!rowing&&side===1&&j===Math.floor(n/2))continue
-    const z=side*(w-size*.65-margin)
+    const inside=min(w,ship.width(T(x-size*.53)),ship.width(T(x+size*.53)))
+    if(inside<size+(rowing?2.4:1.42)||size<.72||!rowing&&side===1&&j===Math.floor(n/2))continue
+    const z=side*(inside-size*.65-margin)
     const layers=(j>0&&j<n-1||rng()>.61)?p.deck.stacks:1
     for(let i=0;i<layers;i++){
-      crate(shop,vec(x,ship.deck(t)+i*size*.972,z),size,i)
+      crate(shop,vec(x,ship.deck(t)+i*size*crateHeight,z),size,i)
       count.crates++
     }
-    if(layers>=2){
-      const at=(h,b)=>vec(x,ship.deck(t)+size*h,z+size*side*b)
-      tube('hemp',[at(.07,-.61),at(.977*layers,-.52),at(.977*layers,.52),at(.07,.59)],.038,5)
-    }
+    // Seagoing cargo stays lashed to the deck, including single crates.
+    const at=(h,b)=>vec(x,ship.deck(t)+size*h,z+size*side*b)
+    tube('hemp',[at(0,-.61),at(crateHeight*layers,-.54),at(crateHeight*layers,.54),at(0,.61)],.038,5)
   }
-  // Leave the sweep of the oars clear and the load low. The hoist's
-  // suspended box would otherwise sit directly in the stroke.
-  if(rowing)return
-  // Pair of purchases and a suspended box outboard of the starboard rail.
-  part('Cargo derrick')
+  // Keep the derrick in the reserved gap beside the starboard cargo.
+  // In sailing trim the boom is topped up and secured to its post.
+  if(rowing||span<1.05)return
   const x=start+Math.floor(n/2)*size*1.084,t=T(x),w=ship.width(t)
-  const foot=vec(x,ship.deck(t),max(1.01,w-.95))
+  if(w<1.9)return
+  part('Cargo derrick')
+  const foot=vec(x,ship.deck(t),w-.95)
   const at=(h,offset=0,dx=0)=>foot.clone().add(vec(dx,h,offset))
-  const reach=3.26,load=1.37
   box('walnut',at(.17),.8,.36,.8)
   rod('spar',at(0),at(5.62),.215,10,.14)
   bead('brass',at(5.62),.21)
@@ -137,22 +140,19 @@ function freight(shop,ship,p,bay,count){
     const station=min(bay.end-.008,max(bay.start+.004,t+sign*min(.049,span/74)))
     rope(at(5.23),vec(X(station),ship.deck(station)+.12,ship.width(station)-.29),.043,.052,'cord')
   }
-  const boom=at(4.36,reach,.47)
-  rod('oak',at(1.1),boom,.157,10,.115)
-  rope(at(5.39),boom,.056,.041)
-  rope(at(.79,-.12),at(5.48,-.12),.039,.036)
-  const end=(h,dx=0,dz=0)=>at(h,reach+dz,.47+dx)
-  for(const h of [4.21,2.62]){
-    bead('walnut',end(h),.205,.269,.122)
-    rod('brass',end(h,0,-.154),end(h,0,.154),.116)
-  }
-  for(const s of sides)rope(end(4.21,s*.144),end(2.62,s*.144),.036,.018,'hemp')
-  crate(shop,end(.29),load,1)
-  for(const a of sides)for(const b of sides){
-    const dx=load*a*.43,dz=load*b*.51
-    tube('hemp',[end(2.55),end(1.59,dx,dz),end(.26,dx,dz),end(.26,dx,0)],.039,6)
-  }
-  count.crates++
+  const heel=at(1.1,-.34),boom=at(5.12,-.56)
+  rod('brass',at(1.1),heel,.116)
+  rod('oak',heel,boom,.157,10,.115)
+  rope(at(5.39),boom,.052,.024)
+  for(const h of [1.36,4.58])for(const dy of [-.05,.05])
+    tube('hemp',sample(20,t=>at(h+dy,-.23+.46*cos(2*PI*t),.226*sin(2*PI*t))),.036,6)
+  // The two tackle blocks are held taut against a lower deck fastening.
+  const block=h=>at(h,-.61,.235)
+  rod('brass',boom,block(4.94),.055)
+  rod('brass',at(.24,-.33,.235),block(.64),.063)
+  for(const h of [4.94,.64])bead('walnut',block(h),.132,.185,.106)
+  for(const sign of sides)
+    rope(at(4.94,-.61,.235+sign*.095),at(.64,-.61,.235+sign*.095),.029,.013,'hemp')
   count.derricks++
 }
 

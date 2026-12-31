@@ -19,10 +19,12 @@ function quantities(text,values){
     if(Number.isInteger(v)&&v<=5)values[i+2+v]=1
   }
 }
-export function editRequest(text,ranked,refs){
-  if(!refs.length||refs[0].kind==='semantic')return null
+export function editRequest(text,ranked,refs,proposed=false){
+  if(!refs.length||refs[0].kind==='semantic'&&!proposed)return null
   let sentence=canonical(text)
-  const matches=refs.map(({card},i)=>{
+  // Retain all words of the description. No alias was present to mask.
+  if(proposed)sentence='甲船，'+sentence
+  const matches=proposed?[]:refs.map(({card},i)=>{
     const alias=ranked.find(r=>r.card.id===card.id)?.alias
     return {alias,token:i?'乙船':'甲船'}
   })

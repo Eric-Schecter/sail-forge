@@ -114,7 +114,10 @@ export function retriever(cards){
     if(vector&&(!index||vector.length!==512))throw Error('BGE 索引或查询向量无效')
     const weights=[...query].map(t=>[t,weight(t)])
     const sum=weights.reduce((s,[,v])=>s+v,0)||1
-    const matches=rows.map(({aliases,card})=>aliases.filter(a=>card.standalone?.includes(a)?q===a:aliasIn(q,a)))
+    // A short name may be a complete first clause followed by edits.
+    // Do not match it inside a different type or a material such as 铁甲船身.
+    const subject=q.split(' ',1)[0].replace(/^(?:请)?(?:我想要?|我要|来|生成|造|帮我造)?一[艘条]/u,'')
+    const matches=rows.map(({aliases,card})=>aliases.filter(a=>card.standalone?.includes(a)?subject===a:aliasIn(q,a)))
     const allNames=matches.flat()
     const results=rows.map(({card,terms},i)=>{
       // Check every mentioned name, including bilingual variants of the same ship.

@@ -67,12 +67,14 @@ export function setLateen(shop,ship,opts,i,{point,at,h,top,gapA,gapB,safeFoot}){
     rope(tie,point(.943),.039,.055,'hemp')
     rope(yard(.958),top,.022,.067)
   }
-  const depth=min(1.7,span*.093)*puff*.01
+  // The diagonal yard is the fixed edge. Spread the draft towards the
+  // leech so the full sail reads in profile as well as across the deck.
+  const depth=(revised?min(2.55,span*.136,h*.119):min(1.7,span*.093))*puff*.01
   function cloth(u,v){
     const q=v*.998
     const p=yard(u).lerp(c,q)
     const drop=sin(PI*q),cross=sin(PI*u)
-    const fullness=revised?drop*(.27+1.081*cross)*(1.26-.61*q):drop*(.29+.79*cross)
+    const fullness=revised?drop*(.36+.17*u+.90*cross)*(1.28-.62*q):drop*(.29+.79*cross)
     p.z+=tack*(depth*fullness+.037*sin(PI*u*24)*drop)
     p.y+=(revised?min(2.13,h*.093):min(1.49,h*.064))*drop*(1-u)**2
     p.x+=(revised?min(1.45,h*.058):min(.83,h*.031))*drop*u*u

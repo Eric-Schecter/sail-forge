@@ -9,12 +9,16 @@ const pointSize=16
 // corners for a single source vertex. No atomics or per-frame CPU uploads.
 function pack({vertices,cloth},handling){
   const panels=[],links=[],sources=new Map()
+  // Batten tips and their sheet blocks move in a gust even at full hoist.
+  // Other running gear need only be uploaded while furling the sails.
+  const fans=new Set(cloth.flatMap(({ranges})=>ranges.filter(r=>r.kind==='batten').map(r=>r.id)))
   let count=0,clothCount=0
   for(const {first,index,count:n,ranges,gear,name} of cloth){
-    if(!ranges.length&&!handling)continue
+    const attached=handling?gear:gear.filter(r=>fans.has(r.parent))
+    if(!ranges.length&&!attached.length)continue
     const part={first,index,ids:new Int32Array(n).fill(-1),corner:new Uint32Array(n)}
     for(let k=0;k<index.length;k++)part.corner[index[k]]=first+k
-    for(const range of handling?[...ranges,...gear]:ranges){
+    for(const range of [...ranges,...attached]){
       const r={...range,part,name,count:rangeSize(range)}
       if(r.first<0||r.first+r.count>n)throw Error('帆片顶点范围无效')
       if(r.kind){

@@ -8,7 +8,8 @@ import {carvedCounter,curlTail} from './stern-carving.js'
 import {sideRelief} from './side-carving.js'
 import {latticeGallery} from './lattice.js'
 import {crownLine,promenade,quarterLights} from './transom.js'
-import {gunDeck,redoubt,batteryHeight} from './battery.js'
+import {gunDeck,redoubt,batteryHeight,tieredBattery} from './battery.js'
+import {immersion} from './ship-timber.js'
 import {endForm,skinMap,crownOffset} from './ends.js'
 import {turnWales,returnStem,steeringOar,sternRudder} from './end-timbers.js'
 import {arrangeDeck,buildCastles} from './deck-structure.js'
@@ -16,12 +17,16 @@ import {deckHouse} from './deck-house.js'
 import {gear} from './deck-gear.js'
 import {armorBelt,armoredBeak,copperBottom} from './armor.js'
 import {seamLights} from './ghostlight.js'
+import {twinHull} from './twin.js'
+import {carapace} from './carapace.js'
 export const X=t=>32*t-16
 const sides=[-1,1]
 export function shipwright(shop,options,loft,onDeck,{bare=false}={}){
+  if(options.deck.twin)return twinHull(shop,options,loft,onDeck,bare)
   const {rod,box,tube,grid,bead,rope,part}=shop
   const {length,beam,deck:layout,hull:shape,rig}=options
   const armed=layout.guns>0
+  const triple=layout.guns===3
   const covered=!bare&&options.finish?.coverage!==0
   const armored=covered&&(options.armor==='steel'||options.armor==='iron')
   const copper=covered&&options.armor==='copper'
@@ -69,7 +74,7 @@ export function shipwright(shop,options,loft,onDeck,{bare=false}={}){
     grid('hull',64,32,(t,v)=>[skin(t,v,s),3*t,1.42*v,.48+.51*v],s<0)
     shop.note?.(s<0?'左舷色带':'右舷色带')
     grid('paint',64,3,(t,v)=>{
-      const h=mix(armed?.818:.847,1,v)
+      const h=mix(triple?.494:armed?.818:.847,1,v)
       return [skin(t,h,s,.025),t,v,.77+.22*v]
     },s<0)
   }
@@ -148,7 +153,8 @@ export function shipwright(shop,options,loft,onDeck,{bare=false}={}){
   if(copper)copperBottom(shop,options,loft,{skin,section,aft,forecastle,endFace})
   shop.note?.('舷侧护条与金边')
   const lower=armored?min(.346,.56-.00365*(options.finish?.coverage??0)):.49
-  const strokes=[['walnut',.80,.127],['gold',.821,.06],['gold',.982,.091],[rimMaterial,1,.105]]
+  const strokes=[['gold',.982,.091],[rimMaterial,1,.105]]
+  if(!triple)strokes.unshift(['walnut',.80,.127],['gold',.821,.06])
   if(!copper)strokes.unshift(['walnut',lower,.102],['brass',lower+.018,.047])
   for(const [m,v,r] of strokes)wale(m,v,r)
   if(!armored&&!layout.bulwark&&layout.guns===2)wale('walnut',.656,.079)
@@ -163,6 +169,7 @@ export function shipwright(shop,options,loft,onDeck,{bare=false}={}){
   }
   const tailTip=pointed&&returnStem(shop,endFace(0,1),ends,layout.decor)
   if(bare)return
+  if(layout.carapace)return carapace(shop,options,{width,deck,skin,section,endFace})
   // Adjoining rail runs at the same level share a single brass post.
   // The next run supplies its first post, including the finial.
   function rail(a,b,dh,sharedEnd=false){
@@ -216,27 +223,30 @@ export function shipwright(shop,options,loft,onDeck,{bare=false}={}){
   // Recess effect, brass trim, gun lids and projecting cast barrels.
   part('Broadside')
   const ports=layout.ports
+  const tier=triple&&tieredBattery(shop,{skin,section,water:immersion(options,loft)})
   const seats=layout.bulwark?gunDeck(shop,layout,{width,deck,aft,forecastle,bowRise,raised}):null
   if(!seats)for(const s of sides){
     for(let row=0;row<layout.guns;row++){
-      shop.note?.((s<0?'左舷':'右舷')+(layout.guns===2?row?'上层':'下层':'')+'炮列')
+      shop.note?.((s<0?'左舷':'右舷')+(triple?['下层','中层','上层'][row]:layout.guns===2?row?'上层':'下层':'')+'炮列')
       const count=ports-row
       for(let i=0;i<count;i++){
-        const t=mix(.107+row*.044,.843-row*.03,i/(count-1))
-        const v=layout.guns===2?(row?.754:.564):.708
+        const along=count===1?.5:i/(count-1)
+        const t=triple?mix(.102+row*.026,.881-row*.026,along):mix(.107+row*.044,.843-row*.03,along)
+        const socket=tier&&tier(t,row)
+        const v=triple?socket.level:layout.guns===2?(row?.754:.564):.708
         const gauge=plating&&plating(t)
           // Upper ports need a deeper socket to bridge the rolled flange
           // over the tumblehome. Preserve the old offsets on legacy plans.
-          const flange=gauge&&v>.7&&(options.finish?.coverage!=null||options.finish?.thickness!=null)?.097:0
-          const center=skin(t,v,s,.058+(gauge?gauge+.044+flange:0))
+        const flange=gauge&&v>.7&&(options.finish?.coverage!=null||options.finish?.thickness!=null)?.097:0
+        const center=skin(t,v,s,triple?.102:.058+(gauge?gauge+.044+flange:0))
         const tangent=skin(t+.002,v,s).sub(skin(t-.002,v,s))
         const ry=-Math.atan2(tangent.z,tangent.x)
         const at=(h,z)=>center.clone().add(vec(s*sin(ry)*z,h,s*cos(ry)*z))
         const depth=section(t)[1]+section(t)[2]
-        const size=min(1,depth*(layout.guns===2?.187:.29))
+        const size=triple?socket.size:min(1,depth*(layout.guns===2?.187:.29))
         const origin=(h,z)=>at(h*size,z*size)
-        if(gauge){
-            const pad=max(0,gauge-.18)+flange
+        if(gauge&&!triple){
+          const pad=max(0,gauge-.18)+flange
           box('armor',at(0,-.096-pad*.5),.97*size,.88*size,.337+pad,ry)
         }
         else box('walnut',origin(0,0),.97*size,.88*size,.145,ry)

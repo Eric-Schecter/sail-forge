@@ -43,6 +43,10 @@ export const profiles={
   panokseon:shape(31,10.9,47,64,-79,[[28,65,34],[69,58,38]],10),
   shuinsen:shape(39,10.6,38,49,-13,[[15,49,25],[50,76,33],[80,58,28]]),
   atakebune:shape(45,15.8,54,86,-62,[],24),
+  tekkosen:shape(49,16.8,53,88,-88,[[56,68,54]],24),
+  geobukseon:shape(33,10.7,48,78,-69,[[34,46,32],[70,49,31]],10),
+  'first-rate':shape(65,16.3,51,63,-39,[[16,85,34],[48,111,50],[80,97,43]]),
+  'polynesian-catamaran':shape(22,7.7,50,-47,64,[[32,53,35],[70,63,38]]),
   suphannahong:shape(43,6.6,47,-44,66,[],16),
   pinisi:shape(30,8.1,45,38,33,[[32,67,35],[71,81,39]]),
   'dragon-boat':shape(18,2.8,51,-10,-83,[],10),
@@ -73,7 +77,10 @@ export const profiles={
 // Optional physical fittings. These survive plan and GLB round-trips, even
 // after a template is removed from the catalog.
 export const fittings={
-  'zheng-he':{lattice:1},fuchuan:{lattice:1},
+  'zheng-he':{lattice:1},fuchuan:{lattice:1},tekkosen:{lattice:1},
+  geobukseon:{carapace:1,bulwark:53,ports:8},
+  'first-rate':{guns:3,ports:14},
+  'polynesian-catamaran':{twin:1},
   suphannahong:{neck:44},
   sampan:{thwarts:1},whaleboat:{thwarts:1},nydam:{thwarts:1},dover:{thwarts:1}
 }

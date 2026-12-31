@@ -54,7 +54,7 @@ export function setOars(p,pairs){
 }
 export function setGuns(p,n){
   const d=p.deck
-  d.guns=clip(Math.round(n),0,2)
+  d.guns=clip(Math.round(n),0,3)
   d.battery=d.guns?d.battery||3:0
   if(!d.guns&&d.outfit==='war')d.outfit='none'
   layer(d)

@@ -45,7 +45,7 @@ export function galleryMeasures(d){
     (d.relief&&d.decor===2?slide('deck.relief','浮雕密度',d.relief,[1,100],'%'):'')
 }
 export const spurMeasure=d=>d.ram?slide('deck.ram','冲角长',d.ram,spurLimits,'%'):''
-export const sweepMeasure=d=>d.bulwark?slide('deck.sweepSpan','桨伸长',d.sweepSpan,[19,36],'% 船长'):''
+export const sweepMeasure=d=>d.bulwark?slide('deck.sweepSpan','桨伸长',d.sweepSpan,[19,d.carapace?21:36],'% 船长'):''
 export const wallMeasure=d=>d.bulwark?slide('deck.bulwark','舷墙高度',d.bulwark,[1,100],'%'):''
 
 // Expose only controls for the picked part. A flag or shield has no
@@ -58,7 +58,7 @@ export function partMeasures(p,{field,mast}){
     case 'rig.sail':return mastMeasures(rig.masts,mast)+rakeMeasure(rig.masts[mast],mast,true)
     case 'rig.jib':
     case 'rig.sprit':return spurMeasure(deck)||dim('sprit','斜桅长')
-    case 'deck.beak':return (spurMeasure(deck)||dim('sprit','斜桅长'))+dim('fore','艏楼长')+dim('forward','艏楼高')
+    case 'deck.beak':return deck.carapace?'':(spurMeasure(deck)||dim('sprit','斜桅长'))+dim('fore','艏楼长')+dim('forward','艏楼高')
     case 'deck.cabin':return dim('aft','尾楼长')+dim('raised','尾楼高')
     case 'deck.gallery':return galleryMeasures(deck)
     case 'deck.guns':return (deck.guns?dim('ports','每舷首排炮',''):'')+wallMeasure(deck)

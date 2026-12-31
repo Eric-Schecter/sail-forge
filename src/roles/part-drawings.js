@@ -139,7 +139,7 @@ export function symbol(kind,value){
   if(kind==='guns'){
     d='<path d="M3 7h42l-5 18H7z" fill="currentColor" opacity=".19"/>'
     for(let tier=0;tier<value;tier++)for(let j=0;j<4;j++){
-      const y=value===1?16:12+tier*8
+      const y=value===1?16:value===3?10+tier*6:12+tier*8
       d+='<rect x="'+(8+9*j)+'" y="'+(y-2.6)+'" width="5" height="5" rx="1" fill="currentColor"/>'
     }
     d+=line(2,7,46,7)+line(7,25,40,25)

@@ -116,7 +116,9 @@ function designOf(group,bounds){
   const diagonal=!!(plan?.hullMix&&plan.rig?.sweep)
   const bearing=diagonal?(plan.rig.tack===1?24:156):heavy?(plan.deck.portView?-117:-63):reach?(plan.rig.tack===1?24:156):null
   const pairs=(bankFor(group)?.length||0)/2
-  return {length,beam,trim,skin,reach,bearing,heavy,open:!!plan?.hullMix,rigged,pairs,finish:plan?.finish}
+  // First skin vertex is on the port keel, already scaled to metres.
+  const keelOffset=plan?.deck?.twin&&skin?.attributes.position.count?Math.abs(skin.attributes.position.getZ(0)):0
+  return {length,beam,trim,skin,keelOffset,reach,bearing,heavy,open:!!plan?.hullMix,rigged,pairs,finish:plan?.finish}
 }
 
 function studio(host,nova,fail,query){

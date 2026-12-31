@@ -52,6 +52,7 @@ export function openLoft(job,program,ratios=job.ratios??{}){
   p.length=e.length??(e.beam&&!fixed.size?e.beam*ratio:fit('size',value('size','小中大巨',[21,33,46,59],3.2),ref?.length))
   p.beam=e.beam??p.length/ratio
   if(mould&&program.size){
+    if(mould.armor)p.armor=mould.armor
     p.length=mould.length
     p.beam=program.beam?mould.beam:p.length/ratio
   }
@@ -133,6 +134,14 @@ export function openLoft(job,program,ratios=job.ratios??{}){
   const pairs=covered?run/vary(1.2,.13)*(q?.bankScale||1):fittedPairs(p,vary(x.oars==='密'?1.34:1.7,.16))
   d.oars=row?Math.round(mould?.oars??o.pairs??pairs):0
   if(mould?.deck){
+    const fit=mould.deck
+    if(fit.twin)d.twin=1
+    if(fit.carapace)d.carapace=1
+    if(program.guns&&armed){
+      if(fit.guns===3&&armed===2)d.guns=3
+      if(fit.ports&&!e.ports)d.ports=fit.ports
+    }
+    if(covered&&fit.bulwark)d.bulwark=fit.bulwark
     if(program.house&&program.lights&&mould.deck.lattice)d.lattice=1
     if(program.beak&&mould.deck.neck)d.neck=mould.deck.neck
     if(program.oars&&mould.deck.thwarts)d.thwarts=1
@@ -142,7 +151,7 @@ export function openLoft(job,program,ratios=job.ratios??{}){
 
   const measured=ref?.masts?.length===count?ref.masts:null
   const forms=Array.from({length:count},(_,i)=>sailNames[x['s'+i]]||'bare')
-  const swept=forms.some(f=>f==='lateen')&&forms.every(f=>f==='lateen'||f==='bare')&&(d.ram||row||profile||count===1)
+  const swept=forms.some(f=>f==='lateen')&&forms.every(f=>f==='lateen'||f==='bare')&&(d.ram||row||profile||count===1||d.twin)
   roll=stream('station')
   const peak=value('height','矮中高',[56,82,105],4.8)
   const scale=value('span','窄中阔',[.79,1,1.19],.046)
@@ -192,7 +201,7 @@ export function openLoft(job,program,ratios=job.ratios??{}){
     return mast
   })
   roll=stream('wind')
-  if(swept){r.sweep=vary(82,13);r.tack=profile&&!profile.left?1:-1}
+  if(swept){r.sweep=d.twin?vary(65,9):vary(82,13);r.tack=profile&&!profile.left?1:-1}
   r.flags=e.flags??(rich?2:x.detail==='简'?0:1)
   r.yaw=q?.yaw??vary(covered?12:22,7)
   r.puff=vary(91,18)

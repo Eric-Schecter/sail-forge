@@ -1,6 +1,6 @@
 // The floating strip and the full editor use the same design fields,
 // art atlas and ordering. A sail hit always addresses one specific mast.
-import {names,forms,outfits,beaks} from './schema.js'
+import {names,forms,outfits,beaks,maxGunDecks} from './schema.js'
 import {draftSections} from '../loft/index.js'
 import {reshape} from '../design/shape.js'
 import victory from './victory.webp?inline'
@@ -17,7 +17,7 @@ const sets={
   'deck.outfit':['装备',outfits,i=>tile([29,3,4,5][i])],
   'deck.beak':['船首',beaks.slice(0,4),i=>tile(12+i),'figurePieces'],
   'deck.cabin':['舱楼',['露天甲板','拱顶舱','飞檐舱','遮阳篷'],i=>i?tile(5+i):sign('off')],
-  'deck.guns':icons('guns','炮列',['无炮','单层炮','双层炮']),
+  'deck.guns':icons('guns','炮列',['无炮','单层炮','双层炮','三层炮']),
   'deck.decor':icons('decor','舷饰',['朴素','卷草','繁饰']),
   'deck.gallery':['尾廊',['无尾廊','单层','双层'],i=>i?tile(8+i):sign('off'),'galleryPieces'],
   'deck.shields':['舷侧盾牌',['无','圆盾'],i=>i?tile(11):sign('off'),'shieldPieces']
@@ -74,6 +74,10 @@ export function pictureSet(plan,field,mast){
   if(field==='rig.sail')key='rig.masts.'+mast+'.sail'
   if(field==='hull.type')key='type'
   const selected=key.split('.').reduce((o,k)=>o[k],plan)
+  if(field==='deck.guns'){
+    const [name,items,art,kind]=sets[field]
+    return {key,name,selected,items:items.slice(0,maxGunDecks(plan)+1),art,kind}
+  }
   if(field==='deck.gallery'&&plan.deck.bulwark){
     return {key,name:'阶梯艉楼',selected,items:['无挑台','低顶栏','高顶栏'],art:i=>redoubtIcon(plan,i),kind:'linePieces'}
   }

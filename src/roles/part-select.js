@@ -60,6 +60,9 @@ function identify(ship,sample){
     field??='rig.sail'
   }
   field??='deck.outfit'
+  const {twin,carapace}=ship.plan.deck
+  if((twin||carapace)&&(['deck.outfit','deck.cabin','deck.gallery'].includes(field)||
+    twin&&['deck.beak','deck.oars'].includes(field)))field='hull.type'
   const key=field+':'+(mast??'')+':'+(part==='Hull'?name:part)
   const glow=()=>{
     if(!parts)return
