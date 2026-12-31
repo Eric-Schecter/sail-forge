@@ -1,6 +1,10 @@
 # Local image design
 
-Pages accepts **one image or one text brief**. Removing an image restores any text that was in the editor. There is no cloud inference, image upload or automatic mixing of instructions.
+Pages accepts **one image, a text brief, or both**. Adding a picture starts recognition. Only the Generate button or Enter builds a ship. Remove the image to keep just the text, or clear the text to build from the image alone. Both inputs stay in the browser.
+
+With both inputs, the retrieved and measured image plan is the reference for the existing BGE text encoder, V3 edit head and V4 style head. The reference features come from the actual plan, so no new text lookup can replace the hull. Explicit commands take priority over edit predictions. For implicit changes, the part must be mentioned and the edit score must pass a heuristic threshold of 0.80 plus 0.17 times visual confidence. Geometry constraints and existing part locks apply at the end. Style changes can affect trim, pigments and surface wear. The image classifier and the edit head have separate scores, so these thresholds are heuristics, not a calibrated joint probability.
+
+The reading records the source image measurements, their final values, and a fusion summary. Accepted edits list implicit structural suggestions. Explicit instructions can still change the ship when this list is empty. General prose, conflicting instructions and unsupported edits can leave some parts unchanged. Run `npm run vision:brief-check` to test the merge with simulated predictions. The browser checks in `npm run test:retrieval` exercise actual image and text inference with the preview server running.
 
 ## Build
 

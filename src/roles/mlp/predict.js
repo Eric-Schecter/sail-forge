@@ -124,11 +124,17 @@ function decode(y,seed){
 // The same literal parser used for manual ship edits. No vessel name
 // routes and no translation through a preconfigured 34-slot recipe.
 function direct(p,y,text,original,art){
-  const {fixed:f,e,o,rig,tiers,s,restore}=original?editOrders(text,original):orders(text)
-  const {deck:d,rig:r,hull:h,paint:a}=p
-  const sizes=original?proportions(text):{}
+  const command=original?editOrders(text,original):orders(text)
+  const {fixed:f,e}=command
   appearance(p,text,f,e,art,!!original)
   if(art)weatherProfile(p,text,art,original,f,e)
+  return applyOrders(p,text,original,command,y,art?.profile==='tall')
+}
+
+export function applyOrders(p,text,original,command,y,tall=false){
+  const {fixed:f,e,o,rig,tiers,s,restore}=command
+  const {deck:d,rig:r,hull:h,paint:a}=p
+  const sizes=original?proportions(text):{}
   const ratio=p.length/p.beam
   if(sizes.length)p.length=original.length*sizes.length
   else if(e.length)p.length=e.length
@@ -172,7 +178,7 @@ function direct(p,y,text,original,art){
   const single=/(?:只有|仅有|只挂|一共)?一面[^,。]{0,5}帆/.test(s)
   if(single&&e.masts==null)count=1
   if(count!==r.masts.length){
-    if(original||art?.profile==='tall')setCount(p,count)
+    if(original||tall)setCount(p,count)
     else r.masts=layout(y,clip(count,0,5))
   }
   r.masts.forEach((m,i)=>{
@@ -199,7 +205,7 @@ function direct(p,y,text,original,art){
   return f.oars==='无'&&e.masts===0
 }
 
-function changes(raw,plan){
+export function changes(raw,plan){
   const names={length:'船长',beam:'船宽',hull:'船体曲线',armor:'船壳装甲','rig.masts':'帆装','rig.jib':'艏帆',
     'deck.outfit':'甲板用途','deck.guns':'炮层','deck.oars':'桨数','deck.bulwark':'桨炮分层',
     'deck.raised':'尾楼','deck.gallery':'尾廊','deck.cabin':'舱楼','deck.beak':'船首像',
@@ -237,6 +243,18 @@ function getModel(version){
 
 // All designs use V4. Load V2 or V3 only after the brief chooses a path.
 export const prepareStyle=()=>getModel(4)
+
+// The image plan stands in for the named reference in the edit network.
+// No second lookup, card compilation or free-design decoding is needed.
+export async function predictImageEdit(text,base,embed){
+  const ref={kind:'image',weight:1,card:{baseline:base}}
+  const request=editRequest(text,[],[ref],true)
+  const [edit,style]=await Promise.all([getModel(3),getModel(4)])
+  const vector=await embed(request.sentence)
+  const {fields,confidence}=edit(vector,request.extra)
+  const art=await artDirection(request.sentence,ref,embed,style)
+  return {fields,confidence,art}
+}
 
 export async function predict(text,seed,finder,version=3){
   if(!text?.trim())throw new Error('请描述你想要的船')

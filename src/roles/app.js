@@ -42,6 +42,7 @@ const textOnly=document.documentElement.hasAttribute('data-text-only')
 // input for the plan generator and cannot call a remote model or read notes.
 const localVision=textOnly&&retrieval
 const attachments=localVision||!textOnly
+const promptPlaceholder=$('prompt').placeholder
 let visionFile,visionTask,selectingPhoto=false,photoRevision=0
 const opening=live?examples[1][1]:first
 const starter=live&&!query.has('compose')
@@ -104,10 +105,11 @@ if(textOnly){
   if(localVision){
     document.documentElement.setAttribute('data-local-vision','')
     for(const el of $$('#sample,#dialog,#refNote,#noteButton,#flip'))el.remove()
-    $('prompt').before($('ref'))
-    $('enlarge').title='更换参考图'
+    $('enlarge').removeAttribute('title')
+    $('remove').removeAttribute('title')
     $('overlay').alt='更换参考图'
-    $('recognition').setAttribute('role','status')
+    $('enlarge').setAttribute('aria-controls','photo')
+    $('recognition').hidden=true
     $('briefMore').title='添加参考图 · 在本机识别'
     $('drop').title='上传、拖入或粘贴参考图'
   }else for(const el of $$('[data-image-input]'))el.remove()
@@ -118,7 +120,7 @@ if(textOnly){
     // text edit before fetching BGE on the dual-input page.
     const event=localVision?'input':'focus'
     const warm=()=>{
-      if(!navigator.onLine||localVision&&(selectingPhoto||visionFile||!$('prompt').value.trim()))return
+      if(!navigator.onLine||localVision&&!$('prompt').value.trim())return
       $('prompt').removeEventListener(event,warm)
       prepareDesign().catch(()=>{})
     }
@@ -357,12 +359,9 @@ function refresh(){
   $('undo').disabled=!history.length||running
   $('redo').disabled=!future.length||running
   document.querySelector('.history').hidden=!history.length&&!future.length
-  $('go').disabled=$('more').disabled=$('random').disabled=running||inline
+  $('random').disabled=running||inline
   if(attachments)$('briefMore').disabled=running||inline
-  if(localVision){
-    $('enlarge').disabled=running||inline
-    if(selectingPhoto||$('recognition').dataset.state==='loading')$('go').disabled=true
-  }
+  if(localVision)$('enlarge').disabled=running||inline
   if(!textOnly)$('noteButton').disabled=$('forgetNote').disabled=running
   for(const el of $$('.shipActions,#shipMenu button'))el.disabled=running||working||inline
   $('simpleReturn').disabled=running
@@ -372,7 +371,7 @@ function refresh(){
   $('controls').inert=running
   badge()
   $('revert').disabled=running||(editing?!editing.failed&&current===editing.start:!bank[selected])
-  generateLabel()
+  syncGenerate()
 }
 function busy(v){$('wait').hidden=!v;$('wait').textContent=v??''}
 function remember(old=current,layout=placement){
@@ -756,16 +755,30 @@ function setPrompt(value){
   $('prompt').value=value
   highlight()
 }
-function generateLabel(){
-  const batch=openDesign($('source').value)?splitDesigns($('prompt').value):routeBrief($('prompt').value,inputReference,live)
+function photoPending(){
+  return localVision&&(selectingPhoto||$('recognition').dataset.state==='loading')
+}
+function hasBrief(text=$('prompt').value){
+  return !!(visionFile||originalImage||text.trim())
+}
+function syncGenerate(){
+  const busy=running||photoPending()
+  const empty=!hasBrief()
+  $('go').disabled=$('more').disabled=busy||!!editing||empty
+  $('go').setAttribute('aria-busy',String(busy))
   if(!running||!study?.constructing)$('go').querySelector('span').textContent=running?'生成中':'生成'
-  $('go').title=visionFile?'仅按参考图生成一艘船':(batch.length===3?'生成三艘船':live?'生成一艘新船':batch[0].role?'生成 3 艘'+namesByRole[batch[0].role]:'生成 3 个方案')+' · Enter'
+  if(visionFile||empty){
+    $('go').removeAttribute('title')
+    return
+  }
+  const batch=openDesign($('source').value)?splitDesigns($('prompt').value):routeBrief($('prompt').value,inputReference,live)
+  $('go').title=(batch.length===3?'生成三艘船':live?'生成一艘新船':batch[0].role?'生成 3 艘'+namesByRole[batch[0].role]:'生成 3 个方案')+' · Enter'
   if(live&&$('source').value==='hf2')$('go').title+=' · 首次使用会下载约 1.6 GB，浏览器可缓存'
 }
 function highlight(){
   fitBrief()
   refreshNote()
-  generateLabel()
+  syncGenerate()
   $$('#examples button').forEach((b,i)=>b.classList.toggle('on',samples[i][1]===$('prompt').value))
 }
 $('prompt').oninput=()=>{defaultBrief=false;highlight()}
@@ -805,7 +818,7 @@ $('source').onchange=()=>{
   if(originalImage)updateReference()
   lastInterpret=null
   unload().catch(()=>{})
-  generateLabel()
+  syncGenerate()
 }
 function updateReference(){
   inputReference=null;sourceCanvas=null;lastInterpret=null
@@ -815,6 +828,7 @@ function updateReference(){
   $('briefMore').setAttribute('aria-label',$('briefMore').title)
   $('ref').hidden=!originalImage
   $('drop').hidden=!!originalImage
+  syncGenerate()
   if(!originalImage)return
   const {img,m,source}=readReference(originalImage,flipped,openDesign($('source').value))
   sourceCanvas=source
@@ -866,37 +880,26 @@ function updateReference(){
   }else $('recognition').textContent=openDesign($('source').value)?'轮廓不清，将由图文模型估计结构。':m.reason
   $('refbig').src=$('overlay').src=display.toDataURL('image/png')
 }
-function photoState(state,label){
-  const status=$('recognition')
-  status.dataset.state=state
-  status.textContent=label
-  status.title=label
+function photoState(state){
+  $('recognition').dataset.state=state
+  $('ref').setAttribute('aria-busy',String(state==='loading'))
   refresh()
 }
 async function recognize(file){
-  photoState('loading','本机识图中…')
+  photoState('loading')
   const task=visionTask=prepareImage(file)
   try{
-    const result=await task
-    if(task===visionTask){
-      let label=result.support<.7?'匹配较弱 · 按相似船型生成':'仅用参考图'
-      if(result.inspiration){
-        const {flecks,reliability}=result.inspiration.traits
-        const feature=flecks>.05?'配色与纹样':reliability<=.4?'配色':'轮廓与配色'
-        label=feature+' · '+result.choice.name
-      }
-      if($('prompt').value.trim())label=(result.inspiration?'图像灵感':'仅用图片')+' · 已保留文字'
-      photoState('ready',label)
-    }
+    await task
+    if(task===visionTask)photoState('ready')
   }catch(e){
     if(task!==visionTask)return
-    photoState('error','识图失败 · 点生成重试')
+    photoState('error')
     throw e
   }
 }
 function attachLocal(file,img){
-  // The thumbnail replaces the editor row without discarding the text or
-  // moving the camera. Neither the file nor its preview goes into history.
+  // The thumbnail replaces the add button. Leave the editor, its selection
+  // and its native undo history intact even when replacing the picture.
   const thumb=document.createElement('canvas')
   thumb.width=112;thumb.height=72
   const scale=Math.min(thumb.width/img.width,thumb.height/img.height)
@@ -904,8 +907,8 @@ function attachLocal(file,img){
   thumb.getContext('2d').drawImage(img,(thumb.width-w)/2,(thumb.height-h)/2,w,h)
   $('overlay').src=thumb.toDataURL()
   $('ref').hidden=false
-  $('briefMore').title='更换参考图'
-  $('briefMore').setAttribute('aria-label','更换参考图')
+  $('prompt').placeholder=''
+  $('clear').removeAttribute('title')
   $('message').textContent=''
   visionFile=file
 }
@@ -947,7 +950,7 @@ if(attachments){
   $('drop').onkeydown=ev=>{if(['Enter',' '].includes(ev.key)){ev.preventDefault();$('photo').click()}}
 }
 if(localVision){
-  $('enlarge').onclick=()=>$('briefMore').click()
+  $('enlarge').onclick=()=>$('photo').click()
   $('remove').onclick=()=>{
     ++photoRevision
     visionFile=visionTask=undefined
@@ -955,9 +958,9 @@ if(localVision){
     $('ref').hidden=true
     $('overlay').removeAttribute('src')
     $('message').textContent=''
-    $('briefMore').title='添加参考图 · 在本机识别'
-    $('briefMore').setAttribute('aria-label','添加参考图')
-    photoState('','')
+    $('prompt').placeholder=promptPlaceholder
+    $('clear').title=$('clear').getAttribute('aria-label')
+    photoState('')
     $('briefMore').focus()
   }
 }else if(!textOnly){
@@ -1067,9 +1070,11 @@ function diverse(opts){
 }
 
 async function generate({initial=false,shuffle=false,rebuild=false}={}){
-  if(editing)return
+  if(editing||running||photoPending())return
+  const file=visionFile
+  const prompt=!file&&initial&&starter&&defaultBrief&&!replay?opening:$('prompt').value.trim()
+  if(!hasBrief(prompt))return
   strip?.hide()
-  if(running)return
   closePopup()
   const warn=text=>{
     if(compact())$('message').textContent=text
@@ -1077,12 +1082,6 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
   }
   if(!initial&&locks.hull&&locks.deck&&locks.rig&&locks.paint){
     warn('所有部件均已保留，请在完整编辑器的设置中解除一项');return
-  }
-  const file=visionFile
-  let prompt=file?'':initial&&starter&&defaultBrief&&!replay?opening:$('prompt').value.trim()
-  if(!prompt&&!originalImage&&!file){
-    setPrompt(randomItem(live?examples.slice(1):examples)[1])
-    prompt=$('prompt').value
   }
   if(shuffle)$('seed').value=rand()
   const seed=clip(Math.round(Number($('seed').value))||0,0,4294967295)
@@ -1109,17 +1108,18 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
   // A failed model load leaves the last ship, history and camera intact.
   const t0=performance.now()
   const matches=[]
-  const localTasks=file?[{prompt:'',variation:0}]:scope==='mlp'||scope==='atlas'?splitDesigns(prompt):null
+  // One reference describes one ship. The entire text modifies that ship.
+  const localTasks=file?[{prompt,variation:0}]:scope==='mlp'||scope==='atlas'?splitDesigns(prompt):null
   if(localTasks){
     running=true
     refresh()
-    busy(file?'按参考图设计中…':scope==='mlp'?'本地设计中…':'检索船型…')
+    busy(file?(prompt?'结合参考图与文字设计中…':'按参考图设计中…'):scope==='mlp'?'本地设计中…':'检索船型…')
     $('designWatch').toggleAttribute('data-small',!!shown)
     designProgress(scope==='mlp'?'request':'atlas')
     try{
       if(file&&$('recognition').dataset.state==='error')await recognize(file)
       for(const task of localTasks){
-        const result=file?await designImage({file,variation:task.variation},seed,locks,current):
+        const result=file?await designImage({file,...task},seed,locks,current):
           scope==='mlp'?await designBrief(task,seed,locks,current):await matchBrief(task.prompt)
         if(result.message){warn(result.message);return}
         matches.push(result)
@@ -1213,7 +1213,7 @@ async function generate({initial=false,shuffle=false,rebuild=false}={}){
     if(reviewing){readings=replay.readings;engine='Qwen 3.5 回看 + CVAE';cached=true}
     else if(scope==='mlp'){
       readings=matches
-      engine=file?'本地 DINOv2 · '+(readings[0].vision?.inspiration?'图像灵感':readings[0].network)+' + CVAE V2':'本地 BGE · MLP V4 + CVAE V2'
+      engine=file?'本地 DINOv2 · '+(!prompt&&readings[0].vision?.inspiration?'图像灵感':readings[0].network)+' + CVAE V2':'本地 BGE · MLP V4 + CVAE V2'
     }
     else if(scope!=='light'){
       let inYard=false

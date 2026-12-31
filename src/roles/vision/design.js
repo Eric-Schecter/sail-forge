@@ -1,5 +1,6 @@
 import {cards,compileCard} from '../archetypes/catalog.js'
-import {finishDesign} from '../archetypes/main.js'
+import {finishDesign,imageBrief} from '../archetypes/main.js'
+import {imageInstructions,fuseBrief} from './brief.js'
 import {planSeed} from '../loft-plan.js'
 import {applyConstraints,setCount,setGuns,setOars,setSail} from '../mlp/retarget.js'
 import {encodePhoto,loadVisionModels} from './encoder.js'
@@ -90,13 +91,6 @@ export function imagePlan(prediction,seed,locks={},current){
     }
   }
   const plan=finishDesign(applyConstraints(p),locks,current)
-  function value(plan,path){
-    if(path==='aspect')return plan.length/plan.beam
-    if(path==='rowing')return Number(plan.deck.oars>0)
-    if(path==='rig.height')return Math.max(0,...plan.rig.masts.map(m=>m.h))
-    if(path==='rig.width')return Math.max(0,...plan.rig.masts.map(m=>m.w))
-    return path.split('.').reduce((o,k)=>o?.[k],plan)??null
-  }
   const locked=key=>key==='aspect'?locks.size||locks.hull:locks[key==='rowing'?'deck':key.split('.')[0]]
   for(const [path,f] of Object.entries(fields)){
     f.value=value(plan,path)
@@ -108,16 +102,45 @@ export function imagePlan(prediction,seed,locks={},current){
   return {plan,fields}
 }
 
-export async function designImage({file,variation},seed,locks,current){
+function value(plan,path){
+  if(path==='aspect')return plan.length/plan.beam
+  if(path==='rowing')return Number(plan.deck.oars>0)
+  if(path==='rig.height')return Math.max(0,...plan.rig.masts.map(m=>m.h))
+  if(path==='rig.width')return Math.max(0,...plan.rig.masts.map(m=>m.w))
+  return path.split('.').reduce((o,k)=>o?.[k],plan)??null
+}
+
+export async function designImage({file,variation,prompt=''},seed,locks={},current){
   const prediction=await prepareImage(file)
   const {references,choice,timings,heads,support,inspiration}=prediction
-  const {plan,fields}=imagePlan(prediction,planSeed(seed,variation),locks,current)
+  const mixed=!!prompt.trim()
+  const image=imagePlan(prediction,planSeed(seed,variation),mixed?{}:locks,current)
+  let {plan,fields}=image
   const changed=Object.keys(fields).filter(k=>(fields[k].mask||fields[k].source==='derived')&&fields[k].value!==fields[k].baseline)
+  let edit,fusion
+  if(mixed){
+    const instructions=imageInstructions(prompt)
+    if(instructions.text)edit=await imageBrief(instructions.text,plan)
+    const result=fuseBrief(image,instructions,edit,locks,current)
+    plan=result.plan
+    fusion=result.fusion
+    for(const [key,f] of Object.entries(fields)){
+      const final=value(plan,key)
+      const locked=key==='aspect'?locks.size||locks.hull:locks[key==='rowing'?'deck':key.split('.')[0]]
+      if(!locked&&f.value===final)continue
+      f.imageValue=f.value
+      f.value=final
+      f.source=locked?'locked':'text'
+      f.mask=false
+    }
+  }
   const version=prediction.version??1
-  return {version,model:'DINOv2 Small',network:inspiration?'图像灵感 · 母版改造':'视觉 MLP V'+version,plan,references,
+  const network=inspiration?'图像灵感 · 母版改造':'视觉 MLP V'+version
+  return {version,model:'DINOv2 Small',network:edit?network+' + BGE · MLP V4':network,plan,references,
+    ...(mixed?{fusion,overrides:fusion.overrides}:{}),
     inheritance:{active:true,base:choice.name,changed,borrowed:[]},
     retrieval:{id:choice.id,match:inspiration?'inspiration':'image',cosine:choice.cosine},
-    vision:{version,modality:'image',support,heads,fields,timings,anchor:choice.id,sails:prediction.sails,
+    vision:{version,modality:mixed?'image+text':'image',support,heads,fields,timings,anchor:choice.id,sails:prediction.sails,
       ...(prediction.contour?{contour:prediction.contour.masts}:{}),inspiration},
-    ms:timings.totalMs-timings.loadMs,loadMs:timings.loadMs}
+    ms:timings.totalMs-timings.loadMs+(edit?.ms??0),loadMs:timings.loadMs+(edit?.loadMs??0)}
 }

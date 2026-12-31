@@ -8,6 +8,7 @@
     "vision:assets": "node tools/vision/assets.mjs --download",
     "vision:render": "node tools/vision/render.mjs && node tools/vision/render.mjs --extra",
     "vision:check": "node tools/vision/check.mjs",
+    "vision:brief-check": "node tools/vision/check-brief.mjs",
     "vision:rig-check": "node tools/vision/check-rig.mjs",
     "vision:compare": "node tools/vision/check-unified.mjs",
     "vision:compare-browser": "node tools/vision/check-unified-browser.mjs",

@@ -1,6 +1,6 @@
 import {cards,cardProgram} from './catalog.js'
 import {modelId,retriever,selection} from './search.js'
-import {predict,prepareStyle} from '../mlp/predict.js'
+import {predict,predictImageEdit,prepareStyle} from '../mlp/predict.js'
 import {assetJSON} from './assets.js'
 import {planSeed} from '../loft-plan.js'
 import {normalize} from '../schema.js'
@@ -17,6 +17,15 @@ function initialize(){
 
 export function prepareDesign(){
   return Promise.all([initialize(),prepareStyle()])
+}
+
+export async function imageBrief(text,base){
+  const start=performance.now()
+  try{await prepareDesign()}
+  catch(e){throw Error('本地文字模型加载失败，请检查网络后重试，或清空文字仅使用图片。',{cause:e})}
+  const loadMs=performance.now()-start
+  const edit=await predictImageEdit(text,base,finder.embed)
+  return {...edit,loadMs,ms:performance.now()-start-loadMs}
 }
 
 // V4 extends the V3 structure and V2 free-design paths with a style head.

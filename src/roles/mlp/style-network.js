@@ -1,4 +1,4 @@
-import {denseHead} from './edit-network.js'
+import {classifiedHead} from './edit-network.js'
 import {styleRevision,styleInputs,styleContext,stylePhrases} from './style-input.js'
 import {compositionClasses,compositionReg,compositionRevision,identityContext,meanClauses} from './composition-input.js'
 
@@ -47,21 +47,12 @@ export function styleNetwork(model){
 }
 
 function classify(model){
-  const {reg,classes}=model
-  const run=denseHead(model)
+  const run=classifiedHead(model)
   return (vector,context)=>{
-    const {fields,scores}=run(vector,context)
-    const confidence={}
-    let at=reg.length
-    for(const [key,opts] of Object.entries(classes)){
-      const best=scores[at+opts.indexOf(fields[key])]
-      let sum=0
-      for(let i=0;i<opts.length;i++)sum+=Math.exp(scores[at+i]-best)
-      confidence[key]=1/sum
-      at+=opts.length
-    }
-    for(const k of reg)fields[k]=Math.max(0,Math.min(100,Math.round(fields[k])))
-    return {fields,scores,confidence}
+    const result=run(vector,context)
+    const {fields}=result
+    for(const k of model.reg)fields[k]=Math.max(0,Math.min(100,Math.round(fields[k])))
+    return result
   }
 }
 export function combineStyle(parts){

@@ -9,7 +9,26 @@ export function editNetwork(model){
      inputs!==inputSize||hidden!==128||!classes.source||!classes.transfer||
      reg.length+groups.reduce((n,[,opts])=>n+opts.length,0)!==outputs)
     throw Error('改造模型版本不匹配')
-  return denseHead(model)
+  return classifiedHead(model)
+}
+
+// The predicted class and its softmax score share the exact same logit
+// offsets for the edit, style and wear heads. Keep regressions unrounded.
+export function classifiedHead(model){
+  const run=denseHead(model)
+  return (vector,context)=>{
+    const {fields,scores}=run(vector,context)
+    const confidence={}
+    let at=model.reg.length
+    for(const [key,opts] of Object.entries(model.classes)){
+      const best=scores[at+opts.indexOf(fields[key])]
+      let sum=0
+      for(let i=0;i<opts.length;i++)sum+=Math.exp(scores[at+i]-best)
+      confidence[key]=1/sum
+      at+=opts.length
+    }
+    return {fields,scores,confidence}
+  }
 }
 
 // V3 and V4 share the same normalized two-layer topology and binary

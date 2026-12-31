@@ -204,7 +204,8 @@ body.compact #dream:has(#prompt:focus){
   min-width:82px;height:40px;padding:0 20px;margin:0;
   border-radius:24px;font-size:15px;letter-spacing:.045em
 }
-.compact #dream #go:disabled{opacity:.84;cursor:progress}
+.compact #dream #go:disabled{opacity:.4;cursor:default}
+.compact #dream #go[aria-busy=true]{opacity:.84;cursor:progress}
 .compact #briefMore{
   display:inline-flex;align-items:center;justify-content:center;
   width:40px;height:40px;border-radius:50%;padding:0;background:transparent;
@@ -214,26 +215,26 @@ body.compact #dream:has(#prompt:focus){
 .compact #briefMore:hover{background:#efd0a11f;color:var(--glow)}
 .compact #dream:has(#drop.drag){border:1px dashed var(--glow)}
 
-/* Reference mode occupies exactly the text row, even on a narrow screen. */
-html[data-local-vision] #dream .entry #ref{
-  flex:1;flex-wrap:nowrap;min-width:0;padding:0;margin:0;gap:8px;border:0
+/* Swap the add button for a thumbnail without adding a row to the camera layout. */
+html[data-local-vision] #dream #ref{
+  position:relative;grid-column:1;align-self:end;width:52px;height:var(--brief-row,40px);
+  padding:0;margin:0;border:0
 }
-html[data-local-vision] #ref:not([hidden])~:is(#prompt,#clear){display:none}
-html[data-local-vision] #dream:has(#ref:not([hidden])):has(#message:empty){border-radius:28px}
-html[data-local-vision] #recognition{
-  flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px
+html[data-local-vision] #ref:not([hidden])~#briefMore{display:none}
+html[data-local-vision] #dream:has(#ref:not([hidden])):has(#message:empty){border-radius:22px}
+html[data-local-vision] #enlarge{
+  width:100%;height:100%;overflow:hidden;background:#061927;border:1px solid #bddcee55;border-radius:14px
 }
-html[data-local-vision] #recognition:is([data-state=loading],[data-state=error]){color:var(--glow)}
-html[data-local-vision] #enlarge{overflow:hidden;flex:none;background:#061927}
-html[data-local-vision] #overlay{width:52px;height:34px;object-fit:contain}
-html[data-local-vision] #remove{flex:none;min-width:32px;height:36px;padding:4px}
+html[data-local-vision] #enlarge:hover{border-color:var(--glow)}
+html[data-local-vision] #overlay{width:100%;height:100%;object-fit:contain}
+html[data-local-vision] #remove{
+  position:absolute;right:-6px;top:-6px;width:22px;height:22px;padding:3px;
+  border-radius:50%;background:#132d40;border:1px solid #90aabd;color:#fff
+}
+html[data-local-vision] #remove svg{width:14px;height:14px}
+html[data-local-vision] #remove:hover{background:#26475b;color:var(--glow)}
 @media(max-width:430px){
-  html[data-local-vision] #dream .entry #ref{gap:3px}
-  html[data-local-vision] #overlay{width:38px;height:30px}
-  html[data-local-vision] #recognition{font-size:12px}
-}
-@media(max-width:370px){
-  html[data-local-vision] #recognition{white-space:normal;line-height:16px;word-break:keep-all;text-wrap:balance}
+  html[data-local-vision] #dream #ref{width:44px}
 }
 
 /* The dial floats over the empty slip. Once a ship is being built, the

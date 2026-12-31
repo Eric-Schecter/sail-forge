@@ -8,7 +8,7 @@ import {defaultFinish} from '../../src/roles/schema.js'
 
 const origin='http://127.0.0.1:'+(process.env.PORT||5199)
 const expanded=process.argv.includes('--new')
-const out=expanded?'research/mlp/v4/main-new':'research/mlp/v4/main'
+const out=process.argv.includes('--fusion')?'research/vision/multimodal/ui':expanded?'research/mlp/v4/main-new':'research/mlp/v4/main'
 mkdirSync(out,{recursive:true})
 const blocked=[],errors=[],requests=[],results=[]
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--force-high-performance-gpu']})
@@ -42,10 +42,16 @@ try{
     assert.equal(await page.locator('html[data-retrieval][data-text-only]').count(),1)
     assert.equal(await page.locator('html[data-design-api]').count(),0)
     assert.equal(await cards.count(),0)
+    assert(await page.isDisabled('#go'))
     await shot('empty')
-    await page.focus('#prompt')
+    await page.press('#prompt','Enter')
+    assert.equal(await page.inputValue('#prompt'),'')
     await page.keyboard.insertText(' ')
+    assert(await page.isDisabled('#go'))
+    await page.press('#prompt','Enter')
     await page.waitForTimeout(100)
+    assert.equal(await page.inputValue('#prompt'),' ')
+    assert.equal(await cards.count(),0)
     assert(!requests.some(path=>/vision|dinov2|bge-small|ship-mlp|index-vectors|ort-wasm/i.test(path)))
     // Text-only sessions should make no DINOv2 or vision index request.
     // Attaching a local photo must not send it to any endpoint.
@@ -53,6 +59,13 @@ try{
       assert(await page.isVisible('#briefMore'))
       for(const id of ['#ref','#photo','#drop','#sample'])assert(!await page.isVisible(id),id)
       assert(!requests.some(path=>/vision|dinov2/i.test(path)))
+      const placeholder=await page.getAttribute('#prompt','placeholder')
+      async function checkPhotoHints(){
+        assert(!await page.isVisible('#recognition'))
+        assert.equal((await page.textContent('#recognition')).trim(),'')
+        assert.equal(await page.locator('#prompt').evaluate(field=>field.placeholder),'')
+        for(const id of ['#enlarge','#remove','#go'])assert(!await page.getAttribute(id,'title'),id+' tooltip')
+      }
       const typed='为船队护航'
       await page.fill('#prompt',typed)
       const before=await page.locator('#dream').boundingBox()
@@ -62,11 +75,14 @@ try{
         return prompt.dispatchEvent(new ClipboardEvent('paste',{clipboardData:clip,bubbles:true,cancelable:true}))
       }))
       const bytes=readFileSync('references/galleon.png')
+      async function pick(button){
+        const picker=page.waitForEvent('filechooser')
+        await page.click(button)
+        await (await picker).setFiles({name:'reference.png',mimeType:'image/png',buffer:bytes})
+      }
       for(const method of ['upload','paste','drop']){
         if(method==='upload'){
-          const picker=page.waitForEvent('filechooser')
-          await page.click('#briefMore')
-          await (await picker).setFiles({name:'reference.png',mimeType:'image/png',buffer:bytes})
+          await pick('#briefMore')
         }else{
           assert(await page.locator('#prompt').evaluate((prompt,{method,base64})=>{
             const clip=new DataTransfer()
@@ -78,15 +94,66 @@ try{
               :new DragEvent(method,{...event,dataTransfer:clip}))
           },{method,base64:bytes.toString('base64')}))
         }
-        await page.waitForSelector('#recognition[data-state=ready]')
+        await page.waitForSelector('#recognition[data-state=ready]',{state:'attached'})
         assert(await page.isVisible('#overlay'))
-        assert(!await page.isVisible('#prompt'))
-        assert.equal((await page.locator('#dream').boundingBox()).height,before.height)
-        if(method==='upload')await shot('photo')
-        await page.click('#remove')
+        assert(!await page.isVisible('#briefMore'))
+        assert(await page.isVisible('#prompt')&&await page.isEditable('#prompt'))
         assert.equal(await page.inputValue('#prompt'),typed)
+        await checkPhotoHints()
+        assert.equal((await page.locator('#dream').boundingBox()).height,before.height)
+        if(method==='upload'){
+          await page.evaluate(()=>{window.oldPhoto=window.shipQA.vision})
+          await pick('#enlarge')
+          await page.waitForFunction(()=>window.shipQA.vision!==window.oldPhoto&&
+            document.querySelector('#recognition').dataset.state==='ready')
+          assert.equal(await page.inputValue('#prompt'),typed)
+          await checkPhotoHints()
+          await shot('photo')
+          const viewport=page.viewportSize()
+          await page.setViewportSize({width:360,height:760})
+          const [thumb,field,clear,go]=await Promise.all(['#enlarge','#prompt','#clear','#go'].map(s=>page.locator(s).boundingBox()))
+          assert(thumb.x>=0&&thumb.x+thumb.width<=field.x&&field.width>=120)
+          assert(field.x+field.width<=clear.x&&clear.x+clear.width<=go.x&&go.x+go.width<=360)
+          await shot('photo-mobile')
+          await page.setViewportSize(viewport)
+        }
+        if(method==='drop'){
+          // Exercise the same button with and without text, reusing the photo.
+          const extra='改成双桅，红帆，无炮'
+          const n=await cards.count()
+          await page.fill('#prompt',extra)
+          await page.click('#go')
+          await page.waitForFunction(n=>window.shipQA.ready()&&document.querySelectorAll('#lineup [data-card]').length===n,n+1)
+          const mixed=await page.evaluate(()=>{
+            const {readings,tasks,engine}=window.shipQA.result
+            return {prompt:tasks[0].prompt,engine,plan:readings[0].plan,fused:!!readings[0].fusion}
+          })
+          assert.equal(mixed.prompt,extra)
+          assert(mixed.fused&&mixed.engine.includes('BGE'))
+          assert.equal(mixed.plan.rig.masts.length,2)
+          assert.equal(mixed.plan.deck.guns,0)
+          assert.deepEqual(await plan(),mixed.plan)
+          assert.equal(await page.inputValue('#prompt'),extra)
+          await shot('photo-text')
+          await page.click('#clear')
+          assert.equal(await page.inputValue('#prompt'),'')
+          assert(await page.isVisible('#overlay'))
+          assert(await page.isEnabled('#go'))
+          await checkPhotoHints()
+          await page.press('#prompt','Enter')
+          await page.waitForFunction(n=>window.shipQA.ready()&&document.querySelectorAll('#lineup [data-card]').length===n,n+2)
+          assert(await page.evaluate(()=>{
+            const {readings,tasks}=window.shipQA.result
+            return !tasks[0].prompt&&!!readings[0].vision&&!readings[0].fusion
+          }))
+        }
+        await page.click('#remove')
+        assert.equal(await page.inputValue('#prompt'),method==='drop'?'':typed)
+        assert.equal(await page.isDisabled('#go'),method==='drop')
+        assert.equal(await page.getAttribute('#prompt','placeholder'),placeholder)
         assert(await page.isVisible('#prompt'))
         assert(!await page.isVisible('#ref'))
+        assert(await page.isVisible('#briefMore'))
         assert.equal(await page.textContent('#message'),'')
       }
       for(const file of ['vision-index.json','vision-style.json','vision-contour.json'])
@@ -95,6 +162,7 @@ try{
     }
     async function generate(q,id,count){
       await page.fill('#prompt',q)
+      assert(await page.isEnabled('#go'))
       await page.click('#go')
       await page.waitForSelector('#sceneSwitch[data-building] #dock[aria-pressed=true]',{state:'attached'})
       const phase=await page.waitForFunction(()=>{

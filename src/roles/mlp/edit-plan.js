@@ -17,19 +17,21 @@ export function projectEdit(y,refs,seed){
     const [copy,name]=parts[y.transfer]
     copy(p,compileCard(donor,seed))
     borrowed.push(name)
-  }else{
-    const factor=k=>y[k]==='keep'?1:1+(y[k]==='less'?-1:1)*clip(y[k+'Delta'],0,.35)
-    p.length*=factor('length')
-    p.beam*=factor('beam')
-    if(y.count!=='keep')setCount(p,y.count)
-    if(y.sail!=='keep')setSail(p,y.sail)
-    for(const m of p.rig.masts)m.h*=factor('height')
-    if(y.guns!=='keep')setGuns(p,y.guns)
-    if(y.outfit!=='keep')setOutfit(p,y.outfit)
-    if(y.rowing!=='keep')setOars(p,y.rowing==='remove'?0:clip(Math.round(y.pairs),1,28))
-    if(y.cloth!=='keep')p.paint.sail=y.cloth
-  }
+  }else applyEditFields(p,y)
   return {base,raw:applyConstraints(p),borrowed,name:anchor.name}
+}
+
+export function applyEditFields(p,y){
+  const factor=k=>y[k]==='keep'?1:1+(y[k]==='less'?-1:1)*clip(y[k+'Delta'],0,.35)
+  p.length*=factor('length')
+  p.beam*=factor('beam')
+  if(y.count!=='keep')setCount(p,y.count)
+  if(y.sail!=='keep')setSail(p,y.sail)
+  for(const m of p.rig.masts)m.h*=factor('height')
+  if(y.guns!=='keep')setGuns(p,y.guns)
+  if(y.outfit!=='keep')setOutfit(p,y.outfit)
+  if(y.rowing!=='keep')setOars(p,y.rowing==='remove'?0:clip(Math.round(y.pairs),1,28))
+  if(y.cloth!=='keep')p.paint.sail=y.cloth
 }
 
 // Resolve explicit relative measurements against the *original* dimensions,
